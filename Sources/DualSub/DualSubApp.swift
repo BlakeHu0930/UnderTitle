@@ -172,7 +172,7 @@ struct MenuContent: View {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
             }
         }
-        SettingsLink { Text("Settings…") }.keyboardShortcut(",")
+        SettingsButton()
         Divider()
         Button("Quit DualSub") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
@@ -244,5 +244,32 @@ struct SettingsView: View {
             try? await session.prepareTranslation()
             await model.refreshAppleStatus()
         }
+    }
+}
+
+/// Opens Settings in front of everything. DualSub is a menu bar app (no Dock icon), so macOS doesn't
+/// activate it on its own and the window would open behind the video and other apps.
+struct SettingsButton: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("Settings…") {
+            NSApp.activate()
+            openSettings()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                let candidates = NSApp.windows.filter { !($0 is NSPanel) && $0.isVisible && $0.canBecomeKey }
+                guard let window = candidates.first(where: {
+                    $0.identifier?.rawValue.contains("Settings") == true || $0.title.contains("Settings")
+                }) ?? candidates.last else {
+                    Log.write("settings | window not found: \(NSApp.windows.map { "\($0.identifier?.rawValue ?? "-") \($0.title)" })")
+                    return
+                }
+                window.collectionBehavior.insert(.moveToActiveSpace) // open on the current Space, even over full screen
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+                window.orderFrontRegardless()
+            }
+        }
+        .keyboardShortcut(",")
     }
 }
