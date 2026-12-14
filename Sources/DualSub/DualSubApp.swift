@@ -45,6 +45,7 @@ final class AppModel {
     var targetLanguage: String { didSet { save(); languagesChanged() } }
     @ObservationIgnored var ocrLanguage = "en-US"
     var appQuery: String { didSet { save() } }
+    var translateSoundCaptions: Bool { didSet { save() } }
     let interval = 0.4
 
     var apiKey: String {
@@ -59,7 +60,8 @@ final class AppModel {
         provider = Provider(rawValue: defaults.string(forKey: "provider") ?? "") ?? .apple
         apiBaseURL = defaults.string(forKey: "apiBaseURL") ?? ChatAPIConfig.deepSeek.baseURL.absoluteString
         apiModel = defaults.string(forKey: "apiModel") ?? ChatAPIConfig.deepSeek.model
-        fontSize = defaults.object(forKey: "fontSize") as? Double ?? 28
+        fontSize = defaults.object(forKey: "overlayFontSize") as? Double ?? 36
+        translateSoundCaptions = defaults.object(forKey: "translateSoundCaptions") as? Bool ?? true
         showOriginal = defaults.bool(forKey: "showOriginal")
         sourceLanguage = defaults.string(forKey: "sourceLanguage") ?? "en"
         targetLanguage = defaults.string(forKey: "targetLanguage") ?? "zh"
@@ -72,7 +74,8 @@ final class AppModel {
         defaults.set(provider.rawValue, forKey: "provider")
         defaults.set(apiBaseURL, forKey: "apiBaseURL")
         defaults.set(apiModel, forKey: "apiModel")
-        defaults.set(fontSize, forKey: "fontSize")
+        defaults.set(fontSize, forKey: "overlayFontSize")
+        defaults.set(translateSoundCaptions, forKey: "translateSoundCaptions")
         defaults.set(showOriginal, forKey: "showOriginal")
         defaults.set(sourceLanguage, forKey: "sourceLanguage")
         defaults.set(targetLanguage, forKey: "targetLanguage")
@@ -220,8 +223,9 @@ struct SettingsView: View {
                 }
             }
             Section("Display") {
-                Slider(value: $model.fontSize, in: 16...56, step: 2) { Text("Font size \(Int(model.fontSize))") }
+                Slider(value: $model.fontSize, in: 20...72, step: 2) { Text("Font size \(Int(model.fontSize))") }
                 Toggle("Also repeat the original line in the overlay", isOn: $model.showOriginal)
+                Toggle("Translate sound captions like [DOG WHIMPERING]", isOn: $model.translateSoundCaptions)
             }
             Section("Player") {
                 TextField("Only watch this app or window (empty = auto)", text: $model.appQuery)

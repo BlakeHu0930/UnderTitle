@@ -160,3 +160,19 @@ import Testing
         #expect(SubtitleFilter.subtitleLines(lines).count == 1)
     }
 }
+
+@Suite struct FeedbackRound1Tests {
+    @Test func dropsSmallCenteredCastNames() {
+        // Owner's screenshot: "Tyler Posey - Scott McCall" shown centered under the progress bar, in small UI text.
+        // Region = bottom third; subtitle line ≈ 3.5% of window height, cast line ≈ 1%.
+        let subtitle = OCRLine(text: "[DOG WHIMPERING]", box: CGRect(x: 0.38, y: 0.2, width: 0.24, height: 0.105))
+        let cast = OCRLine(text: "Tyler Posey - Scott McCall", box: CGRect(x: 0.44, y: 0.02, width: 0.12, height: 0.03))
+        #expect(SubtitleFilter.subtitleLines([subtitle, cast], regionFraction: 1.0 / 3.0).map(\.text) == ["[DOG WHIMPERING]"])
+    }
+
+    @Test func soundCaptionsCanBeKept() {
+        #expect(SubtitleCleaner.clean(["[DOG WHIMPERING]"], keepSoundCaptions: true) == "[DOG WHIMPERING]")
+        #expect(SubtitleCleaner.clean(["[GRUNTS]Ooh!"], keepSoundCaptions: true) == "[GRUNTS] Ooh!")
+        #expect(SubtitleCleaner.clean(["[GRUNTS]Ooh!"], keepSoundCaptions: false) == "Ooh!")
+    }
+}

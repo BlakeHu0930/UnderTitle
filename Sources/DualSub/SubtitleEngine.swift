@@ -19,6 +19,7 @@ final class SubtitleEngine {
     private var currentTranslation: String?
     private var emptyStreak = 0
     private var lastTextBox = CGRect.zero
+    private var loggedLayoutFor = ""
 
     init(model: AppModel) { self.model = model }
 
@@ -71,7 +72,8 @@ final class SubtitleEngine {
         let fraction = regionFraction
         let ocrLanguage = model.ocrLanguage
         let ocr = await Task.detached { Self.recognize(image, regionFraction: fraction, language: ocrLanguage) }.value
-        let text = SubtitleCleaner.clean(ocr.lines, english: model.sourceLanguage.hasPrefix("en"))
+        let text = SubtitleCleaner.clean(ocr.lines, english: model.sourceLanguage.hasPrefix("en"),
+                                         keepSoundCaptions: model.translateSoundCaptions)
 
         guard !text.isEmpty else {
             emptyStreak += 1
@@ -106,6 +108,10 @@ final class SubtitleEngine {
         let height = fs * 2.9 + (model.showOriginal ? fs * 0.9 : 0)
         let topLeft = OverlayLayout.frame(window: window.frame, regionFraction: regionFraction, textBox: lastTextBox, overlayHeight: height)
         let screenH = NSScreen.screens.first?.frame.height ?? 0
+        if loggedLayoutFor != currentText {
+            loggedLayoutFor = currentText
+            Log.write("layout | window \(window.frame) | text box \(lastTextBox) | overlay(top-left) \(topLeft) | screens \(NSScreen.screens.map(\.frame))")
+        }
         overlay.show(zh, english: model.showOriginal ? currentText : nil,
                      frame: OverlayLayout.appKitFrame(topLeft, primaryScreenHeight: screenH), fontSize: fs)
     }
@@ -156,7 +162,7 @@ final class SubtitleEngine {
             .filter { ($0.topCandidates(1).first?.confidence ?? 0) > 0.3 }
             .sorted { $0.boundingBox.minY > $1.boundingBox.minY }
             .compactMap { o in o.topCandidates(1).first.map { OCRLine(text: $0.string, box: o.boundingBox) } }
-        let lines = SubtitleFilter.subtitleLines(raw)
+        let lines = SubtitleFilter.subtitleLines(raw, regionFraction: regionFraction)
         let box = lines.reduce(CGRect.null) { $0.union($1.box) }
         return (lines.map(\.text), box.isNull ? .zero : box)
     }

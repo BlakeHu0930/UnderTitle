@@ -17,7 +17,7 @@ final class OverlayController {
         panel.ignoresMouseEvents = true
         panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.sharingType = .none
+        // Left visible to screenshots: DualSub captures only the player's own window, so it never reads this overlay.
         panel.contentView = NSHostingView(rootView: OverlayView(model: model))
     }
 

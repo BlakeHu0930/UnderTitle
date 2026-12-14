@@ -6,15 +6,20 @@ import Foundation
 /// Turns raw OCR lines of one subtitle into a clean sentence for translation.
 public enum SubtitleCleaner {
     /// `english`: apply English-only OCR fixes (lowercase l read for capital I).
-    public static func clean(_ lines: [String], english: Bool = true) -> String {
+    /// `keepSoundCaptions`: keep "[DOG WHIMPERING]"-style captions (so they get translated) instead of dropping them.
+    public static func clean(_ lines: [String], english: Bool = true, keepSoundCaptions: Bool = false) -> String {
         var s = lines.map { line in
             // Speaker labels at line start: "BOY:", "MR. ARGENT:".
             line.replacingOccurrences(of: #"^\s*[A-Z][A-Z .'’-]*[A-Z]:\s*"#, with: "", options: .regularExpression)
         }.joined(separator: " ")
 
         // Sound captions: "[GRUNTS]", "(LAUGHS)", plus a stray bracket OCR sometimes adds.
-        s = s.replacingOccurrences(of: #"\[[^\]]*\][)\]]?"#, with: " ", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"\([A-Z][A-Z ,'’-]*\)"#, with: " ", options: .regularExpression)
+        if keepSoundCaptions {
+            s = s.replacingOccurrences(of: #"(\[[^\]]*\])[)\]]?"#, with: " $1 ", options: .regularExpression)
+        } else {
+            s = s.replacingOccurrences(of: #"\[[^\]]*\][)\]]?"#, with: " ", options: .regularExpression)
+            s = s.replacingOccurrences(of: #"\([A-Z][A-Z ,'’-]*\)"#, with: " ", options: .regularExpression)
+        }
 
         // OCR reads capital I as lowercase l: "l've", "l am".
         if english {
@@ -183,10 +188,15 @@ public struct OCRLine: Equatable, Sendable {
 /// (timecodes, X-Ray panels, titles at the edges). Subtitles are centered; controls are not.
 public enum SubtitleFilter {
     static let maxCenterOffset = 0.15
+    /// Subtitle text is at least ~2% of the window height; player UI text (cast names, menus) is smaller.
+    static let minLineHeightOfWindow = 0.018
 
-    public static func subtitleLines(_ lines: [OCRLine]) -> [OCRLine] {
+    /// `regionFraction`: how much of the window the OCR region covers (boxes are relative to that region).
+    public static func subtitleLines(_ lines: [OCRLine], regionFraction: Double = 1.0 / 3.0) -> [OCRLine] {
         lines.filter { l in
-            abs(l.box.midX - 0.5) <= maxCenterOffset && !isOnlyTimecodes(l.text)
+            abs(l.box.midX - 0.5) <= maxCenterOffset
+                && l.box.height * regionFraction >= minLineHeightOfWindow
+                && !isOnlyTimecodes(l.text)
         }
     }
 
