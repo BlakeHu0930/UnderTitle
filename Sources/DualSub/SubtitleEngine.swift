@@ -152,11 +152,13 @@ final class SubtitleEngine {
         request.recognitionLanguages = [language]
         request.usesLanguageCorrection = true
         try? VNImageRequestHandler(cgImage: crop).perform([request])
-        let obs = (request.results ?? [])
+        let raw = (request.results ?? [])
             .filter { ($0.topCandidates(1).first?.confidence ?? 0) > 0.3 }
             .sorted { $0.boundingBox.minY > $1.boundingBox.minY }
-        let box = obs.reduce(CGRect.null) { $0.union($1.boundingBox) }
-        return (obs.compactMap { $0.topCandidates(1).first?.string }, box.isNull ? .zero : box)
+            .compactMap { o in o.topCandidates(1).first.map { OCRLine(text: $0.string, box: o.boundingBox) } }
+        let lines = SubtitleFilter.subtitleLines(raw)
+        let box = lines.reduce(CGRect.null) { $0.union($1.box) }
+        return (lines.map(\.text), box.isNull ? .zero : box)
     }
 }
 

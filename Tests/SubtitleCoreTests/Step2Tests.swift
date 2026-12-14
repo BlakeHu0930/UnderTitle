@@ -130,3 +130,33 @@ import Testing
         #expect(c[TranslationCache.key("hello", to: "zh-Hans")] == "你好")
     }
 }
+
+@Suite struct PlayerUIFilterTests {
+    // Real OCR from the live test: Prime Video's controls appeared in the bottom third when the mouse moved.
+    func line(_ t: String, x: Double, w: Double) -> OCRLine { OCRLine(text: t, box: CGRect(x: x, y: 0.5, width: w, height: 0.1)) }
+
+    @Test func keepsCenteredSubtitles() {
+        let lines = [line("This is private property.", x: 0.35, w: 0.3)]
+        #expect(SubtitleFilter.subtitleLines(lines).map(\.text) == ["This is private property."])
+    }
+
+    @Test func dropsTimecodesAndOffCenterPanels() {
+        let lines = [
+            line("Huh?", x: 0.46, w: 0.08),
+            line("-25:13", x: 0.9, w: 0.06),
+            line("16:03", x: 0.02, w: 0.05),
+            line("X-Ray", x: 0.03, w: 0.06),
+            line("Tyler Hoechlin - Derek Hale", x: 0.03, w: 0.25),
+        ]
+        #expect(SubtitleFilter.subtitleLines(lines).map(\.text) == ["Huh?"])
+    }
+
+    @Test func dropsCenteredTimecodeOnly() {
+        #expect(SubtitleFilter.subtitleLines([line("16:04 / 41:20", x: 0.45, w: 0.1)]).isEmpty)
+    }
+
+    @Test func wideSubtitleSlightlyOffCenterIsKept() {
+        let lines = [line("Dragging me down to your nerd depths, Scott.", x: 0.18, w: 0.6)]
+        #expect(SubtitleFilter.subtitleLines(lines).count == 1)
+    }
+}

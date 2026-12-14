@@ -169,3 +169,29 @@ public enum LanguageMatching {
         vision.first { $0.code == lang.code && ($0.script == nil || lang.script == nil || $0.script == lang.script) }?.identifier
     }
 }
+
+// MARK: - Player UI filter
+
+/// One OCR'd line and its box (normalized, bottom-left origin, as Vision reports it).
+public struct OCRLine: Equatable, Sendable {
+    public var text: String
+    public var box: CGRect
+    public init(text: String, box: CGRect) { self.text = text; self.box = box }
+}
+
+/// Separates subtitles from player controls that show up in the same area when the mouse moves
+/// (timecodes, X-Ray panels, titles at the edges). Subtitles are centered; controls are not.
+public enum SubtitleFilter {
+    static let maxCenterOffset = 0.15
+
+    public static func subtitleLines(_ lines: [OCRLine]) -> [OCRLine] {
+        lines.filter { l in
+            abs(l.box.midX - 0.5) <= maxCenterOffset && !isOnlyTimecodes(l.text)
+        }
+    }
+
+    static func isOnlyTimecodes(_ s: String) -> Bool {
+        let stripped = s.replacingOccurrences(of: #"[-~]?\d{1,2}:\d{2}(:\d{2})?"#, with: "", options: .regularExpression)
+        return stripped.trimmingCharacters(in: CharacterSet(charactersIn: " /|-~")).isEmpty
+    }
+}
