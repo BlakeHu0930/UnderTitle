@@ -52,6 +52,12 @@ import Testing
         #expect(m?.source?.name == "Picture in Picture")
     }
 
+    @Test func storePagesAboutAServiceAreNotPlayers() {
+        let store = WindowInfo(id: 8, appName: "Microsoft Edge", bundleID: "com.microsoft.edgemac",
+                               title: "Amazon Prime Video App - App Store", width: 1800, height: 900)
+        #expect(WindowMatcher.bestMatch(in: [store], query: nil) == nil)
+    }
+
     @Test func allSourcesHaveASensibleSubtitleRegion() {
         for s in VideoSource.known { #expect(s.subtitleFraction > 0.1 && s.subtitleFraction <= 0.5) }
     }

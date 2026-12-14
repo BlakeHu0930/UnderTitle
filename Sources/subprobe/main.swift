@@ -132,7 +132,7 @@ guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
 
 let content: SCShareableContent
 do {
-    content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+    content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false) // include full-screen apps on other Spaces
 } catch {
     fail("could not list windows: \(error.localizedDescription)")
 }
@@ -158,10 +158,22 @@ let regionFraction = opts.region ?? match.source?.subtitleFraction ?? 1.0 / 3.0
 print("[\(stamp())] capturing \(match.source?.name ?? "window") — \(w.appName) \"\(w.title)\" #\(w.id) \(Int(w.width))x\(Int(w.height)), OCR bottom \(Int(regionFraction * 100))%")
 
 let scale = NSScreen.main?.backingScaleFactor ?? 2
-let filter = SCContentFilter(desktopIndependentWindow: window)
+var filter = SCContentFilter(desktopIndependentWindow: window)
 let config = SCStreamConfiguration()
 config.width = Int(window.frame.width * scale)
 config.height = Int(window.frame.height * scale)
+var consecutiveErrors = 0
+
+/// The player window can go away (leaving full screen, closing PiP): find the best one again.
+@MainActor func refind() async {
+    guard let c = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false),
+          let m = WindowMatcher.bestMatch(in: c.windows.map(info), query: opts.app),
+          let win = c.windows.first(where: { $0.windowID == m.window.id }) else { return }
+    filter = SCContentFilter(desktopIndependentWindow: win)
+    config.width = Int(win.frame.width * scale)
+    config.height = Int(win.frame.height * scale)
+    print("[\(stamp())] switched to \(m.source?.name ?? "window") — \(m.window.appName) #\(m.window.id) \(Int(m.window.width))x\(Int(m.window.height))")
+}
 config.showsCursor = false
 
 try? FileManager.default.createDirectory(at: opts.out, withIntermediateDirectories: true)
@@ -174,6 +186,7 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
     let tick = Date()
     do {
         let frame = try await capture(filter, config)
+        consecutiveErrors = 0
         frames += 1
         // Judge DRM blanking on the area above the subtitles, so subtitle text doesn't count as picture.
         let above = CGRect(x: 0, y: 0, width: frame.width, height: Int(Double(frame.height) * (1 - regionFraction)))
@@ -197,6 +210,8 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
         }
     } catch {
         print("[\(stamp())] capture error: \(error.localizedDescription)")
+        consecutiveErrors += 1
+        if consecutiveErrors >= 3 { consecutiveErrors = 0; await refind() }
     }
     let wait = opts.interval - Date().timeIntervalSince(tick)
     if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }

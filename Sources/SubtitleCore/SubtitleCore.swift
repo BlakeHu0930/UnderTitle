@@ -40,8 +40,12 @@ public struct VideoSource: Equatable, Sendable {
     public func nativeMatch(_ w: WindowInfo) -> Bool { bundleIDs.contains(w.bundleID) }
     public func titleMatch(_ w: WindowInfo) -> Bool {
         let t = w.title.lowercased()
+        if Self.nonPlayerTitles.contains(where: { t.contains($0) }) { return false }
         return titleKeywords.contains { t.contains($0.lowercased()) }
     }
+
+    /// Pages that mention a service but don't play it (seen live: an App Store tab in Edge).
+    static let nonPlayerTitles = ["app store", "download", "help center", "sign in"]
 
     public static let known: [VideoSource] = [
         // macOS system PiP window: when a video is popped out, the app's own window no longer shows it.

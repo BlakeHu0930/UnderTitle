@@ -14,7 +14,13 @@ playing in macOS Picture in Picture. Probe run from Terminal with Screen Recordi
    details page; the subtitles are in the system PiP window (`com.apple.PIPAgent`). The matcher now prefers it.
 4. **OCR quirks to handle in the MVP:** `l've` / `l am` (lowercase L for I), two subtitle cues merged
    when they overlap (`...you know.Uh-huh.`), sound captions mixed with speech (`[GRUNTS]Ooh!`).
-5. Not yet tested: subtitles in the Prime Video main window (not PiP), full-screen, Netflix in a browser.
+5. **Full screen works too.** In full screen the captured video is pure black (luma 0) and the subtitles are
+   still readable: "My mom was / a buyer for a boutique / back in San Francisco." in ~130–200 ms.
+   A full-screen app lives on its own Space, so windows must be listed with `onScreenWindowsOnly: false`.
+6. **The window changes under us** (leaving full screen, PiP on/off): capture then fails with
+   "Failed to start stream". The probe now re-finds the player after 3 failed captures.
+7. A browser tab on the App Store page for Prime Video was mistaken for a player; store/sign-in pages are now ignored.
+8. Not yet tested: Netflix in a browser.
 
 ## Conclusion
 
