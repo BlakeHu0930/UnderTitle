@@ -10,7 +10,7 @@ let package = Package(
         // Feasibility probe: capture Prime Video window, OCR bottom third, print subtitles.
         .executableTarget(name: "subprobe", dependencies: ["SubtitleCore"]),
         // The menu bar app: live overlay of translated subtitles.
-        .executableTarget(name: "DualSub", dependencies: ["SubtitleCore"],
+        .executableTarget(name: "Undertitle", dependencies: ["SubtitleCore"],
                           swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "SubtitleCoreTests", dependencies: ["SubtitleCore"]),
     ]

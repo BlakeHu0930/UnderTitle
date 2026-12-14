@@ -192,9 +192,9 @@ extension SubtitleEngine {
     }
 }
 
-/// Appends to ~/Library/Logs/DualSub.log (subtitle, translation, latency) for debugging.
+/// Appends to ~/Library/Logs/Undertitle.log (subtitle, translation, latency) for debugging.
 enum Log {
-    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DualSub.log")
+    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Undertitle.log")
 
     static func write(_ line: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"

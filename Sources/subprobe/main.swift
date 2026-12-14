@@ -117,7 +117,7 @@ if let path = opts.image {
     let crop = img.cropping(to: SubtitleRegion.bottomFraction(opts.region ?? 1.0 / 3.0, ofWidth: img.width, height: img.height)) ?? img
     let t = Date()
     let lines = try recognize(crop)
-    do { // progress bar check (same detector DualSub uses)
+    do { // progress bar check (same detector Undertitle uses)
         let w = 400, h = crop.height
         var px = [UInt8](repeating: 0, count: w * h * 4)
         px.withUnsafeMutableBytes { b in

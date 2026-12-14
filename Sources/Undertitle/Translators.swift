@@ -60,9 +60,9 @@ enum TranslatorError: LocalizedError {
 
 /// Stores the API key in the macOS Keychain (never in UserDefaults or on disk in plain text).
 enum Keychain {
-    static let service = "DualSub"
+    static let service = "Undertitle"
 
-    static func read(_ account: String) -> String? {
+    static func read(_ account: String, service: String = Keychain.service) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true]
         var out: AnyObject?

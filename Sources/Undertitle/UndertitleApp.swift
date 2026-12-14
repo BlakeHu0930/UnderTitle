@@ -5,7 +5,7 @@ import Translation
 import Vision
 
 @main
-struct DualSubApp: App {
+struct UndertitleApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
@@ -58,6 +58,7 @@ final class AppModel {
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
+        Self.migrateFromDualSub()
         provider = Provider(rawValue: defaults.string(forKey: "provider") ?? "") ?? .apple
         apiBaseURL = defaults.string(forKey: "apiBaseURL") ?? ChatAPIConfig.deepSeek.baseURL.absoluteString
         apiModel = defaults.string(forKey: "apiModel") ?? ChatAPIConfig.deepSeek.model
@@ -69,6 +70,22 @@ final class AppModel {
         appQuery = defaults.string(forKey: "appQuery") ?? ""
         Task { await loadLanguages(); await refreshAppleStatus() }
         if CommandLine.arguments.contains("--start") { Task { self.start() } }
+    }
+
+    /// The app was called DualSub during development: carry its settings and API key over once.
+    private static func migrateFromDualSub() {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: "migratedFromDualSub") else { return }
+        d.set(true, forKey: "migratedFromDualSub")
+        if let old = UserDefaults(suiteName: "app.dualsub.mac") {
+            for k in ["provider", "apiBaseURL", "apiModel", "overlayFontSize", "autoFontSize", "appQuery",
+                      "translateSoundCaptions", "sourceLanguage", "targetLanguage"] {
+                if let v = old.object(forKey: k), d.object(forKey: k) == nil { d.set(v, forKey: k) }
+            }
+        }
+        if Keychain.read("api-key") == nil, let key = Keychain.read("api-key", service: "DualSub") {
+            Keychain.write("api-key", key)
+        }
     }
 
     private func save() {
@@ -140,7 +157,7 @@ final class AppModel {
 
     func start() {
         guard hasScreenRecording || CGRequestScreenCaptureAccess() else {
-            status = "Allow Screen Recording for DualSub, then quit and reopen it"
+            status = "Allow Screen Recording for Undertitle, then quit and reopen it"
             return
         }
         isRunning = true
@@ -174,7 +191,7 @@ struct MenuContent: View {
         }
         SettingsButton()
         Divider()
-        Button("Quit DualSub") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("Quit Undertitle") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
@@ -247,7 +264,7 @@ struct SettingsView: View {
     }
 }
 
-/// Opens Settings in front of everything. DualSub is a menu bar app (no Dock icon), so macOS doesn't
+/// Opens Settings in front of everything. Undertitle is a menu bar app (no Dock icon), so macOS doesn't
 /// activate it on its own and the window would open behind the video and other apps.
 struct SettingsButton: View {
     @Environment(\.openSettings) private var openSettings
