@@ -7,20 +7,23 @@ protocol SubtitleTranslator {
     func translate(_ text: String, context: [String]) async throws -> String
 }
 
-/// Apple's on-device Translation framework: free, offline, needs the Chinese language pack installed.
+/// Apple's on-device Translation framework: free, offline, any pair Apple supports
+/// (the language packs must be downloaded once).
 final class AppleTranslator: SubtitleTranslator {
-    static let source = Locale.Language(identifier: "en")
-    static let target = Locale.Language(identifier: "zh-Hans")
+    let source: Locale.Language
+    let target: Locale.Language
     private var session: TranslationSession?
 
-    static func status() async -> LanguageAvailability.Status {
+    init(source: Locale.Language, target: Locale.Language) { self.source = source; self.target = target }
+
+    static func status(_ source: Locale.Language, _ target: Locale.Language) async -> LanguageAvailability.Status {
         await LanguageAvailability().status(from: source, to: target)
     }
 
     func translate(_ text: String, context: [String]) async throws -> String {
         if session == nil {
-            guard await Self.status() == .installed else { throw TranslatorError.languageNotInstalled }
-            session = TranslationSession(installedSource: Self.source, target: Self.target)
+            guard await Self.status(source, target) == .installed else { throw TranslatorError.languageNotInstalled }
+            session = TranslationSession(installedSource: source, target: target)
         }
         return try await session!.translate(text).targetText
     }
@@ -29,10 +32,11 @@ final class AppleTranslator: SubtitleTranslator {
 /// Any OpenAI-compatible chat API: DeepSeek by default, or OpenAI, Qwen, Moonshot, a local server…
 final class ChatAPITranslator: SubtitleTranslator {
     let config: ChatAPIConfig
-    init(config: ChatAPIConfig) { self.config = config }
+    let targetName: String
+    init(config: ChatAPIConfig, targetName: String) { self.config = config; self.targetName = targetName }
 
     func translate(_ text: String, context: [String]) async throws -> String {
-        let req = try ChatTranslationRequest.make(text: text, context: context, targetLanguage: "Simplified Chinese", config: config)
+        let req = try ChatTranslationRequest.make(text: text, context: context, targetLanguage: targetName, config: config)
         let (data, response) = try await URLSession.shared.data(for: req)
         if let http = response as? HTTPURLResponse, http.statusCode >= 400,
            (try? ChatTranslationRequest.parse(data)) == nil {
@@ -48,7 +52,7 @@ enum TranslatorError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .languageNotInstalled: return "Chinese isn't downloaded for Apple Translation yet. Open Settings → Download."
+        case .languageNotInstalled: return "The languages aren't downloaded for Apple Translation yet. Open Settings → Download."
         case .missingAPIKey: return "Add your API key in Settings."
         }
     }

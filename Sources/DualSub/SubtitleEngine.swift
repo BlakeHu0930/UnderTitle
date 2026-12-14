@@ -33,6 +33,9 @@ final class SubtitleEngine {
         window = nil; match = nil; currentText = ""; currentTranslation = nil
     }
 
+    /// Languages changed: translate the current subtitle again.
+    func reset() { currentText = ""; currentTranslation = nil }
+
     private var regionFraction: Double { match?.source?.subtitleFraction ?? 1.0 / 3.0 }
 
     private func loop() async {
@@ -66,8 +69,9 @@ final class SubtitleEngine {
         catch { self.window = nil; return } // window went away (left full screen, PiP closed…): re-find next tick
 
         let fraction = regionFraction
-        let ocr = await Task.detached { Self.recognize(image, regionFraction: fraction) }.value
-        let text = SubtitleCleaner.clean(ocr.lines)
+        let ocrLanguage = model.ocrLanguage
+        let ocr = await Task.detached { Self.recognize(image, regionFraction: fraction, language: ocrLanguage) }.value
+        let text = SubtitleCleaner.clean(ocr.lines, english: model.sourceLanguage.hasPrefix("en"))
 
         guard !text.isEmpty else {
             emptyStreak += 1
@@ -80,7 +84,7 @@ final class SubtitleEngine {
         if text != currentText {
             currentText = text
             currentTranslation = nil
-            model.lastEnglish = text
+            model.lastOriginal = text
             translate(text)
         }
         render()
@@ -99,15 +103,16 @@ final class SubtitleEngine {
     private func render() {
         guard let window, let zh = currentTranslation, !currentText.isEmpty else { return }
         let fs = model.fontSize
-        let height = fs * 2.9 + (model.showEnglish ? fs * 0.9 : 0)
+        let height = fs * 2.9 + (model.showOriginal ? fs * 0.9 : 0)
         let topLeft = OverlayLayout.frame(window: window.frame, regionFraction: regionFraction, textBox: lastTextBox, overlayHeight: height)
         let screenH = NSScreen.screens.first?.frame.height ?? 0
-        overlay.show(zh, english: model.showEnglish ? currentText : nil,
+        overlay.show(zh, english: model.showOriginal ? currentText : nil,
                      frame: OverlayLayout.appKitFrame(topLeft, primaryScreenHeight: screenH), fontSize: fs)
     }
 
     private func translate(_ text: String) {
-        if let hit = cache[text] { currentTranslation = hit; model.lastChinese = hit; return }
+        let cacheKey = TranslationCache.key(text, to: model.targetLanguage)
+        if let hit = cache[cacheKey] { currentTranslation = hit; model.lastTranslation = hit; return }
         let context = Array(history.suffix(2))
         history.append(text)
         let translator: SubtitleTranslator
@@ -116,11 +121,11 @@ final class SubtitleEngine {
         Task {
             do {
                 let zh = try await translator.translate(text, context: context)
-                cache.insert(text, zh)
+                cache.insert(cacheKey, zh)
                 Log.write("\(Int(Date().timeIntervalSince(started) * 1000)) ms | \(text) | \(zh)")
                 guard text == currentText else { return } // subtitle already moved on
                 currentTranslation = zh
-                model.lastChinese = zh
+                model.lastTranslation = zh
                 render()
             } catch {
                 model.status = "Translation failed: \(error.localizedDescription)"
@@ -139,12 +144,12 @@ final class SubtitleEngine {
 
     /// OCR the bottom `regionFraction` of the frame. Returns lines top-to-bottom and their union box
     /// (normalized within the region, bottom-left origin).
-    nonisolated static func recognize(_ image: CGImage, regionFraction: Double) -> (lines: [String], box: CGRect) {
+    nonisolated static func recognize(_ image: CGImage, regionFraction: Double, language: String) -> (lines: [String], box: CGRect) {
         let rect = SubtitleRegion.bottomFraction(regionFraction, ofWidth: image.width, height: image.height)
         guard let crop = image.cropping(to: rect) else { return ([], .zero) }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["en-US"]
+        request.recognitionLanguages = [language]
         request.usesLanguageCorrection = true
         try? VNImageRequestHandler(cgImage: crop).perform([request])
         let obs = (request.results ?? [])

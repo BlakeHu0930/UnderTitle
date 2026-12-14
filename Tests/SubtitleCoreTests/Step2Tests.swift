@@ -107,3 +107,26 @@ import Testing
         #expect(OverlayLayout.appKitFrame(topLeft, primaryScreenHeight: 1440) == CGRect(x: 100, y: 1440 - 634, width: 1000, height: 60))
     }
 }
+
+@Suite struct LanguageTests {
+    @Test func nonEnglishSubtitlesKeepTheirLetterL() {
+        // French "l'homme" must not become "I'homme".
+        #expect(SubtitleCleaner.clean(["l'homme est là"], english: false) == "l'homme est là")
+        #expect(SubtitleCleaner.clean(["[MUSIQUE] Bonjour."], english: false) == "Bonjour.")
+    }
+
+    @Test func picksTheMatchingOCRLanguage() {
+        let vision = [LangID("en-US", code: "en", script: "Latn"), LangID("zh-Hans", code: "zh", script: "Hans"),
+                      LangID("zh-Hant", code: "zh", script: "Hant"), LangID("fr-FR", code: "fr", script: "Latn")]
+        #expect(LanguageMatching.ocrIdentifier(for: LangID("en", code: "en", script: "Latn"), among: vision) == "en-US")
+        #expect(LanguageMatching.ocrIdentifier(for: LangID("zh-Hant", code: "zh", script: "Hant"), among: vision) == "zh-Hant")
+        #expect(LanguageMatching.ocrIdentifier(for: LangID("th", code: "th", script: "Thai"), among: vision) == nil)
+    }
+
+    @Test func cacheKeyIncludesTargetLanguage() {
+        var c = TranslationCache(capacity: 4)
+        c.insert(TranslationCache.key("Hello", to: "zh-Hans"), "你好")
+        #expect(c[TranslationCache.key("Hello", to: "ja")] == nil)
+        #expect(c[TranslationCache.key("hello", to: "zh-Hans")] == "你好")
+    }
+}

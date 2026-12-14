@@ -5,7 +5,8 @@ import Foundation
 
 /// Turns raw OCR lines of one subtitle into a clean sentence for translation.
 public enum SubtitleCleaner {
-    public static func clean(_ lines: [String]) -> String {
+    /// `english`: apply English-only OCR fixes (lowercase l read for capital I).
+    public static func clean(_ lines: [String], english: Bool = true) -> String {
         var s = lines.map { line in
             // Speaker labels at line start: "BOY:", "MR. ARGENT:".
             line.replacingOccurrences(of: #"^\s*[A-Z][A-Z .'’-]*[A-Z]:\s*"#, with: "", options: .regularExpression)
@@ -16,8 +17,10 @@ public enum SubtitleCleaner {
         s = s.replacingOccurrences(of: #"\([A-Z][A-Z ,'’-]*\)"#, with: " ", options: .regularExpression)
 
         // OCR reads capital I as lowercase l: "l've", "l am".
-        s = s.replacingOccurrences(of: #"(?<![A-Za-z])l(?=['’](ve|m|ll|d)\b)"#, with: "I", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"(?<![A-Za-z'’])l(?![A-Za-z'’])"#, with: "I", options: .regularExpression)
+        if english {
+            s = s.replacingOccurrences(of: #"(?<![A-Za-z])l(?=['’](ve|m|ll|d)\b)"#, with: "I", options: .regularExpression)
+            s = s.replacingOccurrences(of: #"(?<![A-Za-z'’])l(?![A-Za-z'’])"#, with: "I", options: .regularExpression)
+        }
 
         // Two cues merged without a space: "you know.Uh-huh."
         s = s.replacingOccurrences(of: #"([a-z][.!?])([A-Z])"#, with: "$1 $2", options: .regularExpression)
@@ -35,6 +38,9 @@ public struct TranslationCache: Sendable {
     public let capacity: Int
 
     public init(capacity: Int = 500) { self.capacity = capacity }
+
+    /// Key for a translation of `text` into `target`, so switching languages never shows a stale translation.
+    public static func key(_ text: String, to target: String) -> String { "\(target)|\(text)" }
 
     static func key(_ s: String) -> String {
         s.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -88,7 +94,7 @@ public enum ChatTranslationError: Error, Equatable, LocalizedError {
 public enum ChatTranslationRequest {
     public static func make(text: String, context: [String], targetLanguage: String, config: ChatAPIConfig) throws -> URLRequest {
         var system = """
-        You translate English TV and movie subtitles into natural, colloquial \(targetLanguage). \
+        You translate TV and movie subtitles into natural, colloquial \(targetLanguage). \
         Keep it short enough to read at a glance. Reply with the translation only, no notes or quotes.
         """
         if !context.isEmpty {
@@ -142,5 +148,24 @@ public enum OverlayLayout {
     /// Converts a global top-left rect to AppKit's bottom-left screen coordinates.
     public static func appKitFrame(_ r: CGRect, primaryScreenHeight: Double) -> CGRect {
         CGRect(x: r.minX, y: primaryScreenHeight - r.maxY, width: r.width, height: r.height)
+    }
+}
+
+// MARK: - Languages
+
+/// A language as both Vision (OCR) and Translation describe it, reduced to what matching needs.
+public struct LangID: Equatable, Sendable {
+    public var identifier: String
+    public var code: String
+    public var script: String?
+    public init(_ identifier: String, code: String, script: String?) {
+        self.identifier = identifier; self.code = code; self.script = script
+    }
+}
+
+public enum LanguageMatching {
+    /// The Vision recognition language to use for subtitles in `lang`, or nil if Vision can't read it.
+    public static func ocrIdentifier(for lang: LangID, among vision: [LangID]) -> String? {
+        vision.first { $0.code == lang.code && ($0.script == nil || lang.script == nil || $0.script == lang.script) }?.identifier
     }
 }
