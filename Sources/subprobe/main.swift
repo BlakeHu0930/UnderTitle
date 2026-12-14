@@ -175,7 +175,9 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
     do {
         let frame = try await capture(filter, config)
         frames += 1
-        let s = stats(of: frame)
+        // Judge DRM blanking on the area above the subtitles, so subtitle text doesn't count as picture.
+        let above = CGRect(x: 0, y: 0, width: frame.width, height: Int(Double(frame.height) * (1 - regionFraction)))
+        let s = stats(of: frame.cropping(to: above) ?? frame)
         if s.looksBlack { blackFrames += 1 }
 
         let rect = SubtitleRegion.bottomFraction(regionFraction, ofWidth: frame.width, height: frame.height)
@@ -185,7 +187,7 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
             savedFirst = true
             savePNG(frame, to: opts.out.appendingPathComponent("frame.png"))
             savePNG(crop, to: opts.out.appendingPathComponent("frame-subtitle-region.png"))
-            print("[\(stamp())] saved \(opts.out.path)/frame.png  (\(frame.width)x\(frame.height), mean luma \(Int(s.meanLuma)), max \(s.maxLuma))\(s.looksBlack ? "  ⚠️ FRAME IS BLACK — likely DRM-protected" : "")")
+            print("[\(stamp())] saved \(opts.out.path)/frame.png  (\(frame.width)x\(frame.height), picture luma mean \(Int(s.meanLuma)), min \(s.minLuma), max \(s.maxLuma))\(s.looksBlack ? "  ⚠️ VIDEO IS BLANK (black/flat) — DRM hides the picture; subtitles may still be visible" : "")")
         }
 
         if let text = detector.feed(try recognize(crop)) {
@@ -203,5 +205,5 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
 print("""
 
 summary: \(frames) frames, \(blackFrames) black, \(subtitles) distinct subtitle lines.
-verdict: \(frames == 0 ? "NO FRAMES CAPTURED" : blackFrames == frames ? "BLOCKED — every frame was black (DRM). Screen capture approach won't work as-is." : subtitles > 0 ? "WORKS — subtitles were read from the screen." : "Frames are visible but no text was read: check subtitles are on and inside the OCR region (try --region 0.5).")
+verdict: \(frames == 0 ? "NO FRAMES CAPTURED" : subtitles > 0 ? "WORKS — text was read from the subtitle region\(blackFrames == frames ? " even though the video itself is blanked by DRM" : ""). Check the lines above are subtitles, not app UI." : blackFrames == frames ? "NO TEXT — the video is blanked by DRM and no subtitles appeared. Is it paused, or are subtitles off? (Subtitles are drawn on top and usually still readable.)" : "Frames are visible but no text was read: check subtitles are on and inside the OCR region (try --region 0.5).")
 """)

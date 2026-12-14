@@ -27,10 +27,13 @@ public struct VideoSource: Equatable, Sendable {
     public var titleKeywords: [String]
     /// Fraction of the window height, from the bottom, where subtitles appear.
     public var subtitleFraction: Double
+    /// Auto-detect rank of a native match: higher wins over larger windows of lower rank.
+    public var priority: Int
 
-    public init(name: String, bundleIDs: Set<String> = [], titleKeywords: [String] = [], subtitleFraction: Double = 1.0 / 3.0) {
+    public init(name: String, bundleIDs: Set<String> = [], titleKeywords: [String] = [],
+                subtitleFraction: Double = 1.0 / 3.0, priority: Int = 2) {
         self.name = name; self.bundleIDs = bundleIDs
-        self.titleKeywords = titleKeywords; self.subtitleFraction = subtitleFraction
+        self.titleKeywords = titleKeywords; self.subtitleFraction = subtitleFraction; self.priority = priority
     }
 
     /// Native app windows match by bundle ID; browser windows by title.
@@ -41,6 +44,8 @@ public struct VideoSource: Equatable, Sendable {
     }
 
     public static let known: [VideoSource] = [
+        // macOS system PiP window: when a video is popped out, the app's own window no longer shows it.
+        VideoSource(name: "Picture in Picture", bundleIDs: ["com.apple.PIPAgent"], priority: 3),
         VideoSource(name: "Prime Video", bundleIDs: ["com.amazon.aiv.AIVApp"], titleKeywords: ["Prime Video"]),
         VideoSource(name: "Netflix", titleKeywords: ["Netflix"]),
         VideoSource(name: "Disney+", bundleIDs: ["com.disney.disneyplus"], titleKeywords: ["Disney+"]),
@@ -88,9 +93,9 @@ public enum WindowMatcher {
             return hits.max { $0.area < $1.area }.map { WindowMatch(window: $0, source: VideoSource.detect($0)) }
         }
 
-        // Rank: native app match (2) beats title match (1); then larger window.
+        // Rank: PiP (3) beats native app match (2) beats browser title match (1); then larger window.
         func rank(_ w: WindowInfo) -> (Int, VideoSource)? {
-            if let s = sources.first(where: { $0.nativeMatch(w) }) { return (2, s) }
+            if let s = sources.first(where: { $0.nativeMatch(w) }) { return (s.priority, s) }
             if let s = sources.first(where: { $0.titleMatch(w) }) { return (1, s) }
             return nil
         }
@@ -112,21 +117,25 @@ public enum SubtitleRegion {
 public struct FrameStats: Equatable, Sendable {
     public var meanLuma: Double
     public var maxLuma: UInt8
+    public var minLuma: UInt8
 
     public init(rgbaPixels p: [UInt8]) {
-        var sum = 0.0, maxL: UInt8 = 0, n = 0
+        var sum = 0.0, maxL: UInt8 = 0, minL: UInt8 = 255, n = 0
         var i = 0
-        while i + 2 < p.count {
+        while i + 3 < p.count {
+            if p[i + 3] < 128 { i += 4; continue } // skip transparent pixels (window corners)
             let l = 0.299 * Double(p[i]) + 0.587 * Double(p[i + 1]) + 0.114 * Double(p[i + 2])
-            sum += l; maxL = max(maxL, UInt8(min(255, l.rounded()))); n += 1
+            let b = UInt8(min(255, l.rounded()))
+            sum += l; maxL = max(maxL, b); minL = min(minL, b); n += 1
             i += 4
         }
         meanLuma = n == 0 ? 0 : sum / Double(n)
         maxLuma = maxL
+        minLuma = n == 0 ? 0 : minL
     }
 
-    /// True if essentially every pixel is (near) black.
-    public var looksBlack: Bool { maxLuma < 16 }
+    /// True if the frame is (near) black or one flat colour — what DRM-protected video captures as.
+    public var looksBlack: Bool { maxLuma < 16 || Double(maxLuma) - meanLuma < 12 }
 }
 
 /// Turns a stream of OCR results into "new subtitle" events, ignoring OCR jitter.
