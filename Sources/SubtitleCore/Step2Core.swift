@@ -1,0 +1,146 @@
+import CoreGraphics
+import Foundation
+
+// MARK: - OCR cleanup
+
+/// Turns raw OCR lines of one subtitle into a clean sentence for translation.
+public enum SubtitleCleaner {
+    public static func clean(_ lines: [String]) -> String {
+        var s = lines.map { line in
+            // Speaker labels at line start: "BOY:", "MR. ARGENT:".
+            line.replacingOccurrences(of: #"^\s*[A-Z][A-Z .'’-]*[A-Z]:\s*"#, with: "", options: .regularExpression)
+        }.joined(separator: " ")
+
+        // Sound captions: "[GRUNTS]", "(LAUGHS)", plus a stray bracket OCR sometimes adds.
+        s = s.replacingOccurrences(of: #"\[[^\]]*\][)\]]?"#, with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"\([A-Z][A-Z ,'’-]*\)"#, with: " ", options: .regularExpression)
+
+        // OCR reads capital I as lowercase l: "l've", "l am".
+        s = s.replacingOccurrences(of: #"(?<![A-Za-z])l(?=['’](ve|m|ll|d)\b)"#, with: "I", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"(?<![A-Za-z'’])l(?![A-Za-z'’])"#, with: "I", options: .regularExpression)
+
+        // Two cues merged without a space: "you know.Uh-huh."
+        s = s.replacingOccurrences(of: #"([a-z][.!?])([A-Z])"#, with: "$1 $2", options: .regularExpression)
+
+        return s.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+}
+
+// MARK: - Cache
+
+/// Small LRU cache of translations, keyed by normalized source text.
+public struct TranslationCache: Sendable {
+    private var store: [String: String] = [:]
+    private var order: [String] = []
+    public let capacity: Int
+
+    public init(capacity: Int = 500) { self.capacity = capacity }
+
+    static func key(_ s: String) -> String {
+        s.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    public subscript(_ text: String) -> String? {
+        mutating get {
+            let k = Self.key(text)
+            guard let v = store[k] else { return nil }
+            order.removeAll { $0 == k }; order.append(k)
+            return v
+        }
+    }
+
+    public mutating func insert(_ text: String, _ translation: String) {
+        let k = Self.key(text)
+        if store[k] == nil, store.count >= capacity, let oldest = order.first {
+            store[oldest] = nil; order.removeFirst()
+        }
+        store[k] = translation
+        order.removeAll { $0 == k }; order.append(k)
+    }
+}
+
+// MARK: - OpenAI-compatible chat API (DeepSeek, OpenAI, Qwen, Moonshot, local servers…)
+
+public struct ChatAPIConfig: Equatable, Sendable {
+    public var baseURL: URL
+    public var model: String
+    public var apiKey: String
+
+    public init(baseURL: URL, model: String, apiKey: String) {
+        self.baseURL = baseURL; self.model = model; self.apiKey = apiKey
+    }
+
+    public static let deepSeek = (baseURL: URL(string: "https://api.deepseek.com")!, model: "deepseek-chat")
+}
+
+public enum ChatTranslationError: Error, Equatable, LocalizedError {
+    case api(String)
+    case badResponse
+
+    public var errorDescription: String? {
+        switch self {
+        case .api(let m): return m
+        case .badResponse: return "Unexpected reply from the translation API"
+        }
+    }
+}
+
+public enum ChatTranslationRequest {
+    public static func make(text: String, context: [String], targetLanguage: String, config: ChatAPIConfig) throws -> URLRequest {
+        var system = """
+        You translate English TV and movie subtitles into natural, colloquial \(targetLanguage). \
+        Keep it short enough to read at a glance. Reply with the translation only, no notes or quotes.
+        """
+        if !context.isEmpty {
+            system += "\nPrevious subtitles, for context only (do not translate them):\n" + context.map { "- \($0)" }.joined(separator: "\n")
+        }
+        let body: [String: Any] = [
+            "model": config.model,
+            "messages": [["role": "system", "content": system], ["role": "user", "content": text]],
+            "temperature": 1.3,
+            "stream": false,
+        ]
+        var req = URLRequest(url: config.baseURL.appendingPathComponent("chat/completions"))
+        req.httpMethod = "POST"
+        req.timeoutInterval = 10
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return req
+    }
+
+    public static func parse(_ data: Data) throws -> String {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ChatTranslationError.badResponse }
+        if let err = obj["error"] as? [String: Any] {
+            throw ChatTranslationError.api(err["message"] as? String ?? "API error")
+        }
+        guard let choices = obj["choices"] as? [[String: Any]],
+              let msg = choices.first?["message"] as? [String: Any],
+              let content = msg["content"] as? String else { throw ChatTranslationError.badResponse }
+        return content.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Overlay placement
+
+public enum OverlayLayout {
+    /// Where to put the translation band, in global top-left screen coordinates.
+    /// - window: player window frame (top-left origin, as ScreenCaptureKit reports it).
+    /// - textBox: union of the OCR boxes, normalized within the OCR region, bottom-left origin (Vision's convention).
+    /// Goes just below the subtitles, or just above them if it would leave the window.
+    public static func frame(window: CGRect, regionFraction: Double, textBox: CGRect,
+                             overlayHeight: Double, gap: Double = 6) -> CGRect {
+        let regionHeight = window.height * regionFraction
+        let regionTop = window.height - regionHeight
+        let textTop = regionTop + (1 - textBox.maxY) * regionHeight
+        let textBottom = regionTop + (1 - textBox.minY) * regionHeight
+        var y = textBottom + gap
+        if y + overlayHeight > window.height { y = textTop - gap - overlayHeight }
+        return CGRect(x: window.minX, y: window.minY + y, width: window.width, height: overlayHeight)
+    }
+
+    /// Converts a global top-left rect to AppKit's bottom-left screen coordinates.
+    public static func appKitFrame(_ r: CGRect, primaryScreenHeight: Double) -> CGRect {
+        CGRect(x: r.minX, y: primaryScreenHeight - r.maxY, width: r.width, height: r.height)
+    }
+}

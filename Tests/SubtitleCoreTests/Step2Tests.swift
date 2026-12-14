@@ -1,0 +1,109 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import SubtitleCore
+
+@Suite struct SubtitleCleanerTests {
+    // All inputs below are real OCR output from the live Prime Video test.
+    @Test func fixesLowercaseLForCapitalI() {
+        #expect(SubtitleCleaner.clean(["l've been", "scarlet nerded by you."]) == "I've been scarlet nerded by you.")
+        #expect(SubtitleCleaner.clean(["And l am sure your"]) == "And I am sure your")
+    }
+
+    @Test func doesNotTouchRealWordsWithL() {
+        #expect(SubtitleCleaner.clean(["Lydia, look at all the lilies."]) == "Lydia, look at all the lilies.")
+    }
+
+    @Test func dropsSoundCaptionsAndSpeakerLabels() {
+        #expect(SubtitleCleaner.clean(["[GRUNTS]Ooh!"]) == "Ooh!")
+        #expect(SubtitleCleaner.clean(["BOY: Yo, Jackson,", "let's go, bro."]) == "Yo, Jackson, let's go, bro.")
+        #expect(SubtitleCleaner.clean(["I'm a nerd by association. [BELL RINGING])"]) == "I'm a nerd by association.")
+    }
+
+    @Test func captionOnlyBecomesEmpty() {
+        #expect(SubtitleCleaner.clean(["[GROWLING]"]) == "")
+        #expect(SubtitleCleaner.clean(["[GROWLING AND CRUNCHING][SCREAMING]"]) == "")
+    }
+
+    @Test func separatesMergedCues() {
+        #expect(SubtitleCleaner.clean(["of this, you know.Uh-huh."]) == "of this, you know. Uh-huh.")
+    }
+}
+
+@Suite struct TranslationCacheTests {
+    @Test func storesAndEvictsOldest() {
+        var c = TranslationCache(capacity: 2)
+        c.insert("a", "A"); c.insert("b", "B")
+        #expect(c["a"] == "A")          // touch a: b is now oldest
+        c.insert("c", "C")
+        #expect(c["b"] == nil)
+        #expect(c["a"] == "A")
+        #expect(c["c"] == "C")
+    }
+
+    @Test func keyIgnoresCaseAndSpacing() {
+        var c = TranslationCache(capacity: 4)
+        c.insert("Where'd you get it?", "你在哪儿买的？")
+        #expect(c["where'd  you get it?"] == "你在哪儿买的？")
+    }
+}
+
+@Suite struct ChatTranslatorRequestTests {
+    let config = ChatAPIConfig(baseURL: URL(string: "https://api.deepseek.com")!, model: "deepseek-chat", apiKey: "sk-test")
+
+    @Test func buildsOpenAICompatibleRequest() throws {
+        let req = try ChatTranslationRequest.make(text: "Where'd you get it?", context: ["That jacket is absolutely killer."],
+                                                  targetLanguage: "Simplified Chinese", config: config)
+        #expect(req.url?.absoluteString == "https://api.deepseek.com/chat/completions")
+        #expect(req.httpMethod == "POST")
+        #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test")
+        let body = try JSONSerialization.jsonObject(with: req.httpBody!) as! [String: Any]
+        #expect(body["model"] as? String == "deepseek-chat")
+        let messages = body["messages"] as! [[String: String]]
+        #expect(messages.last?["role"] == "user")
+        #expect(messages.last?["content"] == "Where'd you get it?")
+        #expect(messages.first?["content"]?.contains("That jacket is absolutely killer.") == true)
+    }
+
+    @Test func baseURLWithV1PathIsKept() throws {
+        let c = ChatAPIConfig(baseURL: URL(string: "https://api.openai.com/v1")!, model: "gpt-4o-mini", apiKey: "k")
+        let req = try ChatTranslationRequest.make(text: "Hi", context: [], targetLanguage: "Simplified Chinese", config: c)
+        #expect(req.url?.absoluteString == "https://api.openai.com/v1/chat/completions")
+    }
+
+    @Test func parsesReply() throws {
+        let json = #"{"choices":[{"message":{"role":"assistant","content":" 你在哪儿买的？\n"}}]}"#
+        #expect(try ChatTranslationRequest.parse(Data(json.utf8)) == "你在哪儿买的？")
+    }
+
+    @Test func surfacesAPIError() {
+        let json = #"{"error":{"message":"Authentication Fails (no such user)"}}"#
+        #expect(throws: ChatTranslationError.api("Authentication Fails (no such user)")) {
+            try ChatTranslationRequest.parse(Data(json.utf8))
+        }
+    }
+}
+
+@Suite struct OverlayLayoutTests {
+    // Window 1000x600 at (100, 50) in global top-left coords; OCR region = bottom 1/3 (200 px).
+    let window = CGRect(x: 100, y: 50, width: 1000, height: 600)
+
+    @Test func placesOverlayJustBelowSubtitles() {
+        // Subtitle box in the middle of the region: normalized y 0.4...0.6 (bottom-left origin) → window y 480...520.
+        let r = OverlayLayout.frame(window: window, regionFraction: 1.0 / 3.0,
+                                    textBox: CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.2), overlayHeight: 60, gap: 4)
+        #expect(r == CGRect(x: 100, y: 50 + 524, width: 1000, height: 60))
+    }
+
+    @Test func goesAboveWhenNoRoomBelow() {
+        // Subtitle at the very bottom: y 0.05...0.25 → window y 550...590; below would overflow.
+        let r = OverlayLayout.frame(window: window, regionFraction: 1.0 / 3.0,
+                                    textBox: CGRect(x: 0.3, y: 0.05, width: 0.4, height: 0.2), overlayHeight: 60, gap: 4)
+        #expect(r == CGRect(x: 100, y: 50 + 550 - 4 - 60, width: 1000, height: 60))
+    }
+
+    @Test func convertsToAppKitScreenCoordinates() {
+        let topLeft = CGRect(x: 100, y: 574, width: 1000, height: 60)
+        #expect(OverlayLayout.appKitFrame(topLeft, primaryScreenHeight: 1440) == CGRect(x: 100, y: 1440 - 634, width: 1000, height: 60))
+    }
+}
