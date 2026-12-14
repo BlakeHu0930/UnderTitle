@@ -150,6 +150,11 @@ public enum OverlayLayout {
         return CGRect(x: window.minX, y: window.minY + y, width: window.width, height: overlayHeight)
     }
 
+    /// Font size that follows the video: 36 pt on a 1440 pt-tall full screen, smaller in a small window.
+    public static func autoFontSize(windowHeight: Double) -> Double {
+        min(72, max(16, (windowHeight * 0.025).rounded()))
+    }
+
     /// Converts a global top-left rect to AppKit's bottom-left screen coordinates.
     public static func appKitFrame(_ r: CGRect, primaryScreenHeight: Double) -> CGRect {
         CGRect(x: r.minX, y: primaryScreenHeight - r.maxY, width: r.width, height: r.height)
@@ -192,9 +197,12 @@ public enum SubtitleFilter {
     static let minLineHeightOfWindow = 0.018
 
     /// `regionFraction`: how much of the window the OCR region covers (boxes are relative to that region).
-    public static func subtitleLines(_ lines: [OCRLine], regionFraction: Double = 1.0 / 3.0) -> [OCRLine] {
+    /// `barY`: the player's progress bar, if visible (normalized, bottom-left origin). Anything below it is
+    /// player UI (song titles, cast names, time), never subtitles.
+    public static func subtitleLines(_ lines: [OCRLine], regionFraction: Double = 1.0 / 3.0, barY: Double? = nil) -> [OCRLine] {
         lines.filter { l in
-            abs(l.box.midX - 0.5) <= maxCenterOffset
+            (barY.map { l.box.minY > $0 } ?? true)
+                && abs(l.box.midX - 0.5) <= maxCenterOffset
                 && l.box.height * regionFraction >= minLineHeightOfWindow
                 && !isOnlyTimecodes(l.text)
         }
@@ -203,5 +211,44 @@ public enum SubtitleFilter {
     static func isOnlyTimecodes(_ s: String) -> Bool {
         let stripped = s.replacingOccurrences(of: #"[-~]?\d{1,2}:\d{2}(:\d{2})?"#, with: "", options: .regularExpression)
         return stripped.trimmingCharacters(in: CharacterSet(charactersIn: " /|-~")).isEmpty
+    }
+}
+
+// MARK: - Progress bar
+
+/// Finds the player's progress bar: a thin (≤ 8 px) horizontal band of non-black pixels spanning almost the
+/// whole width. Works because DRM-protected video captures as black, so the controls stand out.
+public enum ProgressBarDetector {
+    static let minCoverage = 0.85
+    static let minLuma = 35
+    static let maxThickness = 8
+
+    /// Row index (top-left origin) of the middle of the topmost bar, or nil.
+    public static func barRow(rgba p: [UInt8], width: Int, height: Int) -> Int? {
+        guard width > 0, height > 0, p.count >= width * height * 4 else { return nil }
+        func isBarRow(_ y: Int) -> Bool {
+            var lit = 0
+            var x = 0
+            while x < width {
+                let i = (y * width + x) * 4
+                let l = (299 * Int(p[i]) + 587 * Int(p[i + 1]) + 114 * Int(p[i + 2])) / 1000
+                if l >= minLuma { lit += 1 }
+                x += 1
+            }
+            return Double(lit) >= Double(width) * minCoverage
+        }
+        // Topmost bar wins: everything below the progress bar is player UI.
+        var y = 0
+        while y < height {
+            if isBarRow(y) {
+                var bottom = y
+                while bottom + 1 < height && isBarRow(bottom + 1) { bottom += 1 }
+                if bottom - y + 1 <= maxThickness { return (y + bottom) / 2 }
+                y = bottom + 1
+            } else {
+                y += 1
+            }
+        }
+        return nil
     }
 }

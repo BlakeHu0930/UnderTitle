@@ -176,3 +176,50 @@ import Testing
         #expect(SubtitleCleaner.clean(["[GRUNTS]Ooh!"], keepSoundCaptions: false) == "Ooh!")
     }
 }
+
+@Suite struct FeedbackRound2Tests {
+    /// A black RGBA frame with optional horizontal bands of a given luma.
+    func frame(width: Int, height: Int, bands: [(rows: Range<Int>, from: Int, to: Int, value: UInt8)]) -> [UInt8] {
+        var p = [UInt8](repeating: 0, count: width * height * 4)
+        for i in stride(from: 3, to: p.count, by: 4) { p[i] = 255 }
+        for b in bands {
+            for y in b.rows { for x in b.from..<b.to {
+                let i = (y * width + x) * 4
+                p[i] = b.value; p[i + 1] = b.value; p[i + 2] = b.value
+            } }
+        }
+        return p
+    }
+
+    @Test func findsTwoToneProgressBar() {
+        // Played part light grey, rest dark grey, 3 px thick, across the full width (owner's screenshot).
+        let p = frame(width: 200, height: 100, bands: [(70..<73, 0, 90, 170), (70..<73, 90, 200, 60)])
+        #expect(ProgressBarDetector.barRow(rgba: p, width: 200, height: 100) == 71)
+    }
+
+    @Test func subtitleTextIsNotABar() {
+        // A wide but partial row of text-like pixels (60% of width) is not a bar.
+        let p = frame(width: 200, height: 100, bands: [(40..<44, 40, 160, 250)])
+        #expect(ProgressBarDetector.barRow(rgba: p, width: 200, height: 100) == nil)
+    }
+
+    @Test func thickBrightAreaIsNotABar() {
+        let p = frame(width: 200, height: 100, bands: [(10..<60, 0, 200, 200)])
+        #expect(ProgressBarDetector.barRow(rgba: p, width: 200, height: 100) == nil)
+    }
+
+    @Test func linesBelowTheBarAreDropped() {
+        let subtitle = OCRLine(text: "Definitely yes!", box: CGRect(x: 0.4, y: 0.5, width: 0.2, height: 0.12))
+        let song = OCRLine(text: "People Like You - Weinland", box: CGRect(x: 0.37, y: 0.03, width: 0.2, height: 0.12))
+        // Bar at row 71 of 100 (top-left) → normalized y ≈ 0.285 (bottom-left).
+        let kept = SubtitleFilter.subtitleLines([subtitle, song], regionFraction: 1.0 / 3.0, barY: 0.285)
+        #expect(kept.map(\.text) == ["Definitely yes!"])
+    }
+
+    @Test func autoFontFollowsWindowHeight() {
+        #expect(OverlayLayout.autoFontSize(windowHeight: 1440) == 36)  // full screen: owner says 36 is good
+        #expect(OverlayLayout.autoFontSize(windowHeight: 769) < 24)    // normal window: smaller
+        #expect(OverlayLayout.autoFontSize(windowHeight: 300) == 16)   // never unreadably small
+        #expect(OverlayLayout.autoFontSize(windowHeight: 4000) == 72)  // never huge
+    }
+}

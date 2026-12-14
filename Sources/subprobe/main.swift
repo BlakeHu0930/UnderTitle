@@ -117,6 +117,16 @@ if let path = opts.image {
     let crop = img.cropping(to: SubtitleRegion.bottomFraction(opts.region ?? 1.0 / 3.0, ofWidth: img.width, height: img.height)) ?? img
     let t = Date()
     let lines = try recognize(crop)
+    do { // progress bar check (same detector DualSub uses)
+        let w = 400, h = crop.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        px.withUnsafeMutableBytes { b in
+            CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        print("progress bar row in region:", ProgressBarDetector.barRow(rgba: px, width: w, height: h).map(String.init) ?? "none", "of", h)
+    }
     print("\(img.width)x\(img.height), mean luma \(Int(s.meanLuma)), black: \(s.looksBlack), OCR \(Int(Date().timeIntervalSince(t) * 1000)) ms")
     print(lines.isEmpty ? "(no text in subtitle region)" : lines.joined(separator: "\n"))
     exit(0)

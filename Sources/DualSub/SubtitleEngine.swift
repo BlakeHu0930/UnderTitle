@@ -71,7 +71,10 @@ final class SubtitleEngine {
 
         let fraction = regionFraction
         let ocrLanguage = model.ocrLanguage
-        let ocr = await Task.detached { Self.recognize(image, regionFraction: fraction, language: ocrLanguage) }.value
+        let pointScale = Double(image.height) / max(1, window.frame.height)
+        let ocr = await Task.detached {
+            Self.recognize(image, regionFraction: fraction, language: ocrLanguage, pointScale: pointScale)
+        }.value
         let text = SubtitleCleaner.clean(ocr.lines, english: model.sourceLanguage.hasPrefix("en"),
                                          keepSoundCaptions: model.translateSoundCaptions)
 
@@ -104,7 +107,7 @@ final class SubtitleEngine {
 
     private func render() {
         guard let window, let zh = currentTranslation, !currentText.isEmpty else { return }
-        let fs = model.fontSize
+        let fs = model.autoFontSize ? OverlayLayout.autoFontSize(windowHeight: window.frame.height) : model.fontSize
         let height = fs * 2.9 + (model.showOriginal ? fs * 0.9 : 0)
         let topLeft = OverlayLayout.frame(window: window.frame, regionFraction: regionFraction, textBox: lastTextBox, overlayHeight: height)
         let screenH = NSScreen.screens.first?.frame.height ?? 0
@@ -150,7 +153,8 @@ final class SubtitleEngine {
 
     /// OCR the bottom `regionFraction` of the frame. Returns lines top-to-bottom and their union box
     /// (normalized within the region, bottom-left origin).
-    nonisolated static func recognize(_ image: CGImage, regionFraction: Double, language: String) -> (lines: [String], box: CGRect) {
+    nonisolated static func recognize(_ image: CGImage, regionFraction: Double, language: String,
+                                      pointScale: Double) -> (lines: [String], box: CGRect) {
         let rect = SubtitleRegion.bottomFraction(regionFraction, ofWidth: image.width, height: image.height)
         guard let crop = image.cropping(to: rect) else { return ([], .zero) }
         let request = VNRecognizeTextRequest()
@@ -162,9 +166,29 @@ final class SubtitleEngine {
             .filter { ($0.topCandidates(1).first?.confidence ?? 0) > 0.3 }
             .sorted { $0.boundingBox.minY > $1.boundingBox.minY }
             .compactMap { o in o.topCandidates(1).first.map { OCRLine(text: $0.string, box: o.boundingBox) } }
-        let lines = SubtitleFilter.subtitleLines(raw, regionFraction: regionFraction)
+        let lines = SubtitleFilter.subtitleLines(raw, regionFraction: regionFraction,
+                                                 barY: progressBarY(crop, pointScale: pointScale))
         let box = lines.reduce(CGRect.null) { $0.union($1.box) }
         return (lines.map(\.text), box.isNull ? .zero : box)
+    }
+}
+
+extension SubtitleEngine {
+    /// Where the player's progress bar is in the OCR region (normalized, bottom-left origin), if it is showing.
+    /// Rendered at 1 px per point in height so the bar's thickness is comparable across displays.
+    nonisolated static func progressBarY(_ crop: CGImage, pointScale: Double) -> Double? {
+        let w = 400, h = max(1, Int(Double(crop.height) / max(1, pointScale)))
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let ok = pixels.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .low
+            ctx.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard ok, let row = ProgressBarDetector.barRow(rgba: pixels, width: w, height: h) else { return nil }
+        return 1 - (Double(row) + 0.5) / Double(h)
     }
 }
 

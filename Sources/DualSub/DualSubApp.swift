@@ -46,6 +46,8 @@ final class AppModel {
     @ObservationIgnored var ocrLanguage = "en-US"
     var appQuery: String { didSet { save() } }
     var translateSoundCaptions: Bool { didSet { save() } }
+    /// Font follows the video size unless the user picks a fixed size.
+    var autoFontSize: Bool { didSet { save() } }
     let interval = 0.4
 
     var apiKey: String {
@@ -62,6 +64,7 @@ final class AppModel {
         apiModel = defaults.string(forKey: "apiModel") ?? ChatAPIConfig.deepSeek.model
         fontSize = defaults.object(forKey: "overlayFontSize") as? Double ?? 36
         translateSoundCaptions = defaults.object(forKey: "translateSoundCaptions") as? Bool ?? true
+        autoFontSize = defaults.object(forKey: "autoFontSize") as? Bool ?? true
         showOriginal = defaults.bool(forKey: "showOriginal")
         sourceLanguage = defaults.string(forKey: "sourceLanguage") ?? "en"
         targetLanguage = defaults.string(forKey: "targetLanguage") ?? "zh"
@@ -76,6 +79,7 @@ final class AppModel {
         defaults.set(apiModel, forKey: "apiModel")
         defaults.set(fontSize, forKey: "overlayFontSize")
         defaults.set(translateSoundCaptions, forKey: "translateSoundCaptions")
+        defaults.set(autoFontSize, forKey: "autoFontSize")
         defaults.set(showOriginal, forKey: "showOriginal")
         defaults.set(sourceLanguage, forKey: "sourceLanguage")
         defaults.set(targetLanguage, forKey: "targetLanguage")
@@ -223,7 +227,10 @@ struct SettingsView: View {
                 }
             }
             Section("Display") {
-                Slider(value: $model.fontSize, in: 20...72, step: 2) { Text("Font size \(Int(model.fontSize))") }
+                Toggle("Automatic text size (follows the video size)", isOn: $model.autoFontSize)
+                if !model.autoFontSize {
+                    Slider(value: $model.fontSize, in: 16...72, step: 2) { Text("Fixed size \(Int(model.fontSize))") }
+                }
                 Toggle("Also repeat the original line in the overlay", isOn: $model.showOriginal)
                 Toggle("Translate sound captions like [DOG WHIMPERING]", isOn: $model.translateSoundCaptions)
             }
