@@ -3,3 +3,4 @@ probe-output/
 .swiftpm/
 .DS_Store
 build/
+releases/
