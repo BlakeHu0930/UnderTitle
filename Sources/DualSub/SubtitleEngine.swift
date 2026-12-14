@@ -108,14 +108,14 @@ final class SubtitleEngine {
     private func render() {
         guard let window, let zh = currentTranslation, !currentText.isEmpty else { return }
         let fs = model.autoFontSize ? OverlayLayout.autoFontSize(windowHeight: window.frame.height) : model.fontSize
-        let height = fs * 2.9 + (model.showOriginal ? fs * 0.9 : 0)
+        let height = fs * 2.9
         let topLeft = OverlayLayout.frame(window: window.frame, regionFraction: regionFraction, textBox: lastTextBox, overlayHeight: height)
         let screenH = NSScreen.screens.first?.frame.height ?? 0
         if loggedLayoutFor != currentText {
             loggedLayoutFor = currentText
             Log.write("layout | window \(window.frame) | text box \(lastTextBox) | overlay(top-left) \(topLeft) | screens \(NSScreen.screens.map(\.frame))")
         }
-        overlay.show(zh, english: model.showOriginal ? currentText : nil,
+        overlay.show(zh,
                      frame: OverlayLayout.appKitFrame(topLeft, primaryScreenHeight: screenH), fontSize: fs)
     }
 

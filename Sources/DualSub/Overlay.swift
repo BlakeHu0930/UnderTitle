@@ -22,9 +22,8 @@ final class OverlayController {
     }
 
     /// `frame` is in AppKit screen coordinates.
-    func show(_ text: String, english: String?, frame: CGRect, fontSize: Double) {
+    func show(_ text: String, frame: CGRect, fontSize: Double) {
         model.text = text
-        model.english = english
         model.fontSize = fontSize
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         if !panel.isVisible { panel.orderFrontRegardless() }
@@ -32,7 +31,6 @@ final class OverlayController {
 
     func hide() {
         model.text = ""
-        model.english = nil
         panel.orderOut(nil)
     }
 }
@@ -40,7 +38,6 @@ final class OverlayController {
 @MainActor @Observable
 final class OverlayText {
     var text = ""
-    var english: String?
     var fontSize = 28.0
 }
 
@@ -49,9 +46,6 @@ struct OverlayView: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            if let en = model.english {
-                Text(en).font(.system(size: model.fontSize * 0.7, weight: .medium))
-            }
             Text(model.text).font(.system(size: model.fontSize, weight: .semibold))
         }
         .foregroundStyle(Color(red: 1, green: 0.93, blue: 0.55))

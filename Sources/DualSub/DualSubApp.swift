@@ -40,7 +40,6 @@ final class AppModel {
     var apiBaseURL: String { didSet { save() } }
     var apiModel: String { didSet { save() } }
     var fontSize: Double { didSet { save() } }
-    var showOriginal: Bool { didSet { save() } }
     var sourceLanguage: String { didSet { save(); languagesChanged() } }
     var targetLanguage: String { didSet { save(); languagesChanged() } }
     @ObservationIgnored var ocrLanguage = "en-US"
@@ -65,7 +64,6 @@ final class AppModel {
         fontSize = defaults.object(forKey: "overlayFontSize") as? Double ?? 36
         translateSoundCaptions = defaults.object(forKey: "translateSoundCaptions") as? Bool ?? true
         autoFontSize = defaults.object(forKey: "autoFontSize") as? Bool ?? true
-        showOriginal = defaults.bool(forKey: "showOriginal")
         sourceLanguage = defaults.string(forKey: "sourceLanguage") ?? "en"
         targetLanguage = defaults.string(forKey: "targetLanguage") ?? "zh"
         appQuery = defaults.string(forKey: "appQuery") ?? ""
@@ -80,7 +78,6 @@ final class AppModel {
         defaults.set(fontSize, forKey: "overlayFontSize")
         defaults.set(translateSoundCaptions, forKey: "translateSoundCaptions")
         defaults.set(autoFontSize, forKey: "autoFontSize")
-        defaults.set(showOriginal, forKey: "showOriginal")
         defaults.set(sourceLanguage, forKey: "sourceLanguage")
         defaults.set(targetLanguage, forKey: "targetLanguage")
         defaults.set(appQuery, forKey: "appQuery")
@@ -231,7 +228,6 @@ struct SettingsView: View {
                 if !model.autoFontSize {
                     Slider(value: $model.fontSize, in: 16...72, step: 2) { Text("Fixed size \(Int(model.fontSize))") }
                 }
-                Toggle("Also repeat the original line in the overlay", isOn: $model.showOriginal)
                 Toggle("Translate sound captions like [DOG WHIMPERING]", isOn: $model.translateSoundCaptions)
             }
             Section("Player") {
