@@ -7,17 +7,17 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A0B0C0D0E0F000000000000F = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000007; };
-		A0B0C0D0E0F0000000000010 = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000008; };
-		A0B0C0D0E0F0000000000011 = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000009; };
-		A0B0C0D0E0F0000000000012 = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000008; };
-		A0B0C0D0E0F0000000000013 = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F000000000000E; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A0B0C0D0E0F000000000000F /* ProbeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000007 /* ProbeApp.swift */; };
+		A0B0C0D0E0F0000000000010 /* Shared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000008 /* Shared.swift */; };
+		A0B0C0D0E0F0000000000011 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000009 /* SampleHandler.swift */; };
+		A0B0C0D0E0F0000000000012 /* Shared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F0000000000008 /* Shared.swift */; };
+		A0B0C0D0E0F0000000000013 /* ProbeBroadcast.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A0B0C0D0E0F000000000000E /* ProbeBroadcast.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		A0B0C0D0E0F000000000001E = {
+		A0B0C0D0E0F000000000001E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = A0B0C0D0E0F0000000000001;
+			containerPortal = A0B0C0D0E0F0000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A0B0C0D0E0F0000000000015;
 			remoteInfo = ProbeBroadcast;
@@ -25,13 +25,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		A0B0C0D0E0F0000000000019 = {
+		A0B0C0D0E0F0000000000019 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				A0B0C0D0E0F0000000000013,
+				A0B0C0D0E0F0000000000013 /* ProbeBroadcast.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -39,65 +39,109 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		A0B0C0D0E0F0000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProbeApp.swift; sourceTree = "<group>"; };
-		A0B0C0D0E0F0000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared.swift; sourceTree = "<group>"; };
-		A0B0C0D0E0F0000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
-		A0B0C0D0E0F000000000000A = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A0B0C0D0E0F000000000000B = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
-		A0B0C0D0E0F000000000000C = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Broadcast.entitlements; sourceTree = "<group>"; };
-		A0B0C0D0E0F000000000000D = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UndertitleProbe.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A0B0C0D0E0F000000000000E = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ProbeBroadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0B0C0D0E0F0000000000007 /* ProbeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProbeApp.swift; sourceTree = "<group>"; };
+		A0B0C0D0E0F0000000000008 /* Shared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared.swift; sourceTree = "<group>"; };
+		A0B0C0D0E0F0000000000009 /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
+		A0B0C0D0E0F000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A0B0C0D0E0F000000000000B /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		A0B0C0D0E0F000000000000C /* Broadcast.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Broadcast.entitlements; sourceTree = "<group>"; };
+		A0B0C0D0E0F000000000000D /* UndertitleProbe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UndertitleProbe.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0B0C0D0E0F000000000000E /* ProbeBroadcast.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ProbeBroadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A0B0C0D0E0F0000000000017 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
-		A0B0C0D0E0F000000000001B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A0B0C0D0E0F0000000000017 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0B0C0D0E0F000000000001B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		A0B0C0D0E0F0000000000002 = {
 			isa = PBXGroup;
 			children = (
-				A0B0C0D0E0F0000000000003,
-				A0B0C0D0E0F0000000000004,
-				A0B0C0D0E0F0000000000005,
-				A0B0C0D0E0F0000000000006,
+				A0B0C0D0E0F0000000000003 /* App */,
+				A0B0C0D0E0F0000000000004 /* Broadcast */,
+				A0B0C0D0E0F0000000000005 /* Shared */,
+				A0B0C0D0E0F0000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A0B0C0D0E0F0000000000003 = {isa = PBXGroup; children = ( A0B0C0D0E0F0000000000007, A0B0C0D0E0F000000000000B, ); path = App; sourceTree = "<group>"; };
-		A0B0C0D0E0F0000000000004 = {isa = PBXGroup; children = ( A0B0C0D0E0F0000000000009, A0B0C0D0E0F000000000000A, A0B0C0D0E0F000000000000C, ); path = Broadcast; sourceTree = "<group>"; };
-		A0B0C0D0E0F0000000000005 = {isa = PBXGroup; children = ( A0B0C0D0E0F0000000000008, ); path = Shared; sourceTree = "<group>"; };
-		A0B0C0D0E0F0000000000006 = {isa = PBXGroup; children = ( A0B0C0D0E0F000000000000D, A0B0C0D0E0F000000000000E, ); name = Products; sourceTree = "<group>"; };
+		A0B0C0D0E0F0000000000003 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A0B0C0D0E0F0000000000007 /* ProbeApp.swift */,
+				A0B0C0D0E0F000000000000B /* App.entitlements */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A0B0C0D0E0F0000000000004 /* Broadcast */ = {
+			isa = PBXGroup;
+			children = (
+				A0B0C0D0E0F0000000000009 /* SampleHandler.swift */,
+				A0B0C0D0E0F000000000000A /* Info.plist */,
+				A0B0C0D0E0F000000000000C /* Broadcast.entitlements */,
+			);
+			path = Broadcast;
+			sourceTree = "<group>";
+		};
+		A0B0C0D0E0F0000000000005 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A0B0C0D0E0F0000000000008 /* Shared.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A0B0C0D0E0F0000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A0B0C0D0E0F000000000000D /* UndertitleProbe.app */,
+				A0B0C0D0E0F000000000000E /* ProbeBroadcast.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A0B0C0D0E0F0000000000014 = {
+		A0B0C0D0E0F0000000000014 /* UndertitleProbe */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A0B0C0D0E0F0000000000022;
+			buildConfigurationList = A0B0C0D0E0F0000000000022 /* Build configuration list for PBXNativeTarget "UndertitleProbe" */;
 			buildPhases = (
-				A0B0C0D0E0F0000000000016,
-				A0B0C0D0E0F0000000000017,
-				A0B0C0D0E0F0000000000018,
-				A0B0C0D0E0F0000000000019,
+				A0B0C0D0E0F0000000000016 /* Sources */,
+				A0B0C0D0E0F0000000000017 /* Frameworks */,
+				A0B0C0D0E0F0000000000018 /* Resources */,
+				A0B0C0D0E0F0000000000019 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				A0B0C0D0E0F000000000001D,
+				A0B0C0D0E0F000000000001D /* PBXTargetDependency */,
 			);
 			name = UndertitleProbe;
 			productName = UndertitleProbe;
-			productReference = A0B0C0D0E0F000000000000D;
+			productReference = A0B0C0D0E0F000000000000D /* UndertitleProbe.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A0B0C0D0E0F0000000000015 = {
+		A0B0C0D0E0F0000000000015 /* ProbeBroadcast */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A0B0C0D0E0F0000000000025;
+			buildConfigurationList = A0B0C0D0E0F0000000000025 /* Build configuration list for PBXNativeTarget "ProbeBroadcast" */;
 			buildPhases = (
-				A0B0C0D0E0F000000000001A,
-				A0B0C0D0E0F000000000001B,
-				A0B0C0D0E0F000000000001C,
+				A0B0C0D0E0F000000000001A /* Sources */,
+				A0B0C0D0E0F000000000001B /* Frameworks */,
+				A0B0C0D0E0F000000000001C /* Resources */,
 			);
 			buildRules = (
 			);
@@ -105,20 +149,20 @@
 			);
 			name = ProbeBroadcast;
 			productName = ProbeBroadcast;
-			productReference = A0B0C0D0E0F000000000000E;
+			productReference = A0B0C0D0E0F000000000000E /* ProbeBroadcast.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		A0B0C0D0E0F0000000000001 = {
+		A0B0C0D0E0F0000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = A0B0C0D0E0F000000000001F;
+			buildConfigurationList = A0B0C0D0E0F000000000001F /* Build configuration list for PBXProject "UndertitleProbe" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -127,36 +171,64 @@
 				Base,
 			);
 			mainGroup = A0B0C0D0E0F0000000000002;
-			productRefGroup = A0B0C0D0E0F0000000000006;
+			productRefGroup = A0B0C0D0E0F0000000000006 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A0B0C0D0E0F0000000000014,
-				A0B0C0D0E0F0000000000015,
+				A0B0C0D0E0F0000000000014 /* UndertitleProbe */,
+				A0B0C0D0E0F0000000000015 /* ProbeBroadcast */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A0B0C0D0E0F0000000000018 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
-		A0B0C0D0E0F000000000001C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A0B0C0D0E0F0000000000018 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0B0C0D0E0F000000000001C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A0B0C0D0E0F0000000000016 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( A0B0C0D0E0F000000000000F, A0B0C0D0E0F0000000000010, ); runOnlyForDeploymentPostprocessing = 0; };
-		A0B0C0D0E0F000000000001A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( A0B0C0D0E0F0000000000011, A0B0C0D0E0F0000000000012, ); runOnlyForDeploymentPostprocessing = 0; };
+		A0B0C0D0E0F0000000000016 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0B0C0D0E0F000000000000F /* ProbeApp.swift in Sources */,
+				A0B0C0D0E0F0000000000010 /* Shared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0B0C0D0E0F000000000001A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0B0C0D0E0F0000000000011 /* SampleHandler.swift in Sources */,
+				A0B0C0D0E0F0000000000012 /* Shared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		A0B0C0D0E0F000000000001D = {
+		A0B0C0D0E0F000000000001D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A0B0C0D0E0F0000000000015;
-			targetProxy = A0B0C0D0E0F000000000001E;
+			target = A0B0C0D0E0F0000000000015 /* ProbeBroadcast */;
+			targetProxy = A0B0C0D0E0F000000000001E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		A0B0C0D0E0F0000000000020 = {
+		A0B0C0D0E0F0000000000020 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -174,7 +246,7 @@
 			};
 			name = Debug;
 		};
-		A0B0C0D0E0F0000000000021 = {
+		A0B0C0D0E0F0000000000021 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -188,73 +260,127 @@
 			};
 			name = Release;
 		};
-		A0B0C0D0E0F0000000000023 = {isa = XCBuildConfiguration; buildSettings = {
+		A0B0C0D0E0F0000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = MXWYYMLJDP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Undertitle Probe";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.undertitle.probe.mga42;
 				PRODUCT_NAME = UndertitleProbe;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			}; name = Debug; };
-		A0B0C0D0E0F0000000000024 = {isa = XCBuildConfiguration; buildSettings = {
+			};
+			name = Debug;
+		};
+		A0B0C0D0E0F0000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = MXWYYMLJDP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Undertitle Probe";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.undertitle.probe.mga42;
 				PRODUCT_NAME = UndertitleProbe;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			}; name = Release; };
-		A0B0C0D0E0F0000000000026 = {isa = XCBuildConfiguration; buildSettings = {
+			};
+			name = Release;
+		};
+		A0B0C0D0E0F0000000000026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Broadcast/Broadcast.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = MXWYYMLJDP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Broadcast/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Undertitle Probe";
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.undertitle.probe.mga42.broadcast;
 				PRODUCT_NAME = ProbeBroadcast;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			}; name = Debug; };
-		A0B0C0D0E0F0000000000027 = {isa = XCBuildConfiguration; buildSettings = {
+			};
+			name = Debug;
+		};
+		A0B0C0D0E0F0000000000027 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Broadcast/Broadcast.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = MXWYYMLJDP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Broadcast/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Undertitle Probe";
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.undertitle.probe.mga42.broadcast;
 				PRODUCT_NAME = ProbeBroadcast;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			}; name = Release; };
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A0B0C0D0E0F000000000001F = {isa = XCConfigurationList; buildConfigurations = ( A0B0C0D0E0F0000000000020, A0B0C0D0E0F0000000000021, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		A0B0C0D0E0F0000000000022 = {isa = XCConfigurationList; buildConfigurations = ( A0B0C0D0E0F0000000000023, A0B0C0D0E0F0000000000024, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		A0B0C0D0E0F0000000000025 = {isa = XCConfigurationList; buildConfigurations = ( A0B0C0D0E0F0000000000026, A0B0C0D0E0F0000000000027, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A0B0C0D0E0F000000000001F /* Build configuration list for PBXProject "UndertitleProbe" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0B0C0D0E0F0000000000020 /* Debug */,
+				A0B0C0D0E0F0000000000021 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0B0C0D0E0F0000000000022 /* Build configuration list for PBXNativeTarget "UndertitleProbe" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0B0C0D0E0F0000000000023 /* Debug */,
+				A0B0C0D0E0F0000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0B0C0D0E0F0000000000025 /* Build configuration list for PBXNativeTarget "ProbeBroadcast" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0B0C0D0E0F0000000000026 /* Debug */,
+				A0B0C0D0E0F0000000000027 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
-	rootObject = A0B0C0D0E0F0000000000001;
+	rootObject = A0B0C0D0E0F0000000000001 /* Project object */;
 }
