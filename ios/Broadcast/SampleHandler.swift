@@ -14,6 +14,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var status = ProbeStatus()
     private var lastKey = ""
 
+    override init() {
+        super.init()
+        Shared.append("extension loaded")
+    }
+
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         if let log = Shared.logURL { try? FileManager.default.removeItem(at: log) }
         status = ProbeStatus(running: true)

@@ -20,10 +20,13 @@ struct ContentView: View {
                 Section("1. Start") {
                     Text("Tap the button, choose “Undertitle Probe”, then Start Broadcast. Open Prime Video, play a show with English subtitles for a minute, then come back here.")
                         .font(.callout)
-                    BroadcastButton().frame(height: 60)
-                    if Shared.folder == nil {
-                        Text("App Group unavailable: results can't be shared with this screen.").foregroundStyle(.red)
+                    HStack(spacing: 16) {
+                        BroadcastButton().frame(width: 70, height: 70)
+                            .background(Circle().fill(Color.red.opacity(0.9)))
+                        Text("← Tap the red button to start or stop the broadcast.\nWhile it runs, iOS shows a red recording indicator at the top of the screen.")
+                            .font(.footnote)
                     }
+                    Text(groupCheck).font(.caption).foregroundStyle(.secondary)
                 }
                 Section("2. Result") {
                     LabeledContent("Broadcast", value: status.running ? "running" : "stopped")
@@ -48,8 +51,17 @@ struct ContentView: View {
         .onAppear(perform: reload)
     }
 
+    /// Proves the shared folder works from the app side, so an empty result means the extension never ran.
+    private var groupCheck: String {
+        guard let folder = Shared.folder else { return "Shared folder: unavailable ❌" }
+        let ok = (try? Data("ok".utf8).write(to: folder.appendingPathComponent("app-check.txt"))) != nil
+        return ok ? "Shared folder: ok ✓" : "Shared folder: not writable ❌"
+    }
+
     private var verdict: String {
-        if status.frames == 0 { return "Not tested yet." }
+        if status.frames == 0 {
+            return log.contains("extension") ? "The broadcast started but no video frames arrived yet." : "Not tested yet: the broadcast hasn't run."
+        }
         if status.subtitles > 0 { return "WORKS — subtitles were read from the screen ✅" }
         if status.blankFrames == status.frames { return "Every frame was black and no text was read ❌ (DRM?)" }
         return "Frames visible, but no subtitles read yet. Are subtitles on?"
@@ -71,6 +83,11 @@ struct BroadcastButton: UIViewRepresentable {
         let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 60, height: 60))
         v.preferredExtension = Shared.extensionBundleID
         v.showsMicrophoneButton = false
+        // The system button is black by default, invisible on a dark background: make it white.
+        for case let button as UIButton in v.subviews {
+            button.imageView?.tintColor = .white
+            button.tintColor = .white
+        }
         return v
     }
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
