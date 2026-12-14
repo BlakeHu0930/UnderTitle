@@ -8,25 +8,45 @@ import Testing
         WindowInfo(id: 2, appName: "Prime Video", bundleID: "com.amazon.aiv.AIVApp", title: "", width: 30, height: 30),
         WindowInfo(id: 3, appName: "Prime Video", bundleID: "com.amazon.aiv.AIVApp", title: "Prime Video", width: 1440, height: 900),
         WindowInfo(id: 4, appName: "Safari", bundleID: "com.apple.Safari", title: "Watch Fallout | Prime Video", width: 1200, height: 800),
+        WindowInfo(id: 5, appName: "Google Chrome", bundleID: "com.google.Chrome", title: "Netflix", width: 1600, height: 1000),
+        WindowInfo(id: 6, appName: "VLC", bundleID: "org.videolan.vlc", title: "movie.mkv", width: 1000, height: 600),
     ]
 
-    @Test func picksLargestPrimeVideoAppWindowByDefault() {
-        #expect(WindowMatcher.bestMatch(in: windows, query: nil)?.id == 3)
+    @Test func prefersNativePlayerAppOverBrowserTab() {
+        let m = WindowMatcher.bestMatch(in: windows, query: nil)
+        #expect(m?.window.id == 3)
+        #expect(m?.source?.name == "Prime Video")
     }
 
     @Test func ignoresTinyWindows() {
-        let onlyTiny = [windows[1]]
-        #expect(WindowMatcher.bestMatch(in: onlyTiny, query: nil) == nil)
+        #expect(WindowMatcher.bestMatch(in: [windows[1]], query: nil) == nil)
     }
 
-    @Test func queryMatchesAppNameOrTitleCaseInsensitively() {
-        #expect(WindowMatcher.bestMatch(in: windows, query: "safari")?.id == 4)
-        #expect(WindowMatcher.bestMatch(in: windows, query: "fallout")?.id == 4)
+    @Test func detectsNetflixInABrowserByTabTitle() {
+        let browsersOnly = windows.filter { $0.id == 1 || $0.id == 5 }
+        let m = WindowMatcher.bestMatch(in: browsersOnly, query: nil)
+        #expect(m?.window.id == 5)
+        #expect(m?.source?.name == "Netflix")
     }
 
-    @Test func fallsBackToBrowserTabTitledPrimeVideo() {
-        let noApp = windows.filter { $0.bundleID != "com.amazon.aiv.AIVApp" }
-        #expect(WindowMatcher.bestMatch(in: noApp, query: nil)?.id == 4)
+    @Test func queryCanNameAKnownService() {
+        #expect(WindowMatcher.bestMatch(in: windows, query: "netflix")?.window.id == 5)
+        #expect(WindowMatcher.bestMatch(in: windows, query: "Prime Video")?.window.id == 3)
+        #expect(WindowMatcher.bestMatch(in: windows, query: "vlc")?.source?.name == "VLC")
+    }
+
+    @Test func queryFallsBackToAppNameOrTitleSubstring() {
+        let m = WindowMatcher.bestMatch(in: windows, query: "movie.mkv")
+        #expect(m?.window.id == 6)
+        #expect(WindowMatcher.bestMatch(in: windows, query: "finder")?.source == nil)
+    }
+
+    @Test func unknownWindowsAreNotAutoDetected() {
+        #expect(WindowMatcher.bestMatch(in: [windows[0]], query: nil) == nil)
+    }
+
+    @Test func allSourcesHaveASensibleSubtitleRegion() {
+        for s in VideoSource.known { #expect(s.subtitleFraction > 0.1 && s.subtitleFraction <= 0.5) }
     }
 }
 

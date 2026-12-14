@@ -18,27 +18,85 @@ public struct WindowInfo: Equatable, Sendable {
     var area: Double { width * height }
 }
 
+/// A video service or player app we know how to find on screen.
+public struct VideoSource: Equatable, Sendable {
+    public var name: String
+    /// Bundle IDs of native Mac apps for this source.
+    public var bundleIDs: Set<String>
+    /// Substrings of a browser tab / window title that identify this source.
+    public var titleKeywords: [String]
+    /// Fraction of the window height, from the bottom, where subtitles appear.
+    public var subtitleFraction: Double
+
+    public init(name: String, bundleIDs: Set<String> = [], titleKeywords: [String] = [], subtitleFraction: Double = 1.0 / 3.0) {
+        self.name = name; self.bundleIDs = bundleIDs
+        self.titleKeywords = titleKeywords; self.subtitleFraction = subtitleFraction
+    }
+
+    /// Native app windows match by bundle ID; browser windows by title.
+    public func nativeMatch(_ w: WindowInfo) -> Bool { bundleIDs.contains(w.bundleID) }
+    public func titleMatch(_ w: WindowInfo) -> Bool {
+        let t = w.title.lowercased()
+        return titleKeywords.contains { t.contains($0.lowercased()) }
+    }
+
+    public static let known: [VideoSource] = [
+        VideoSource(name: "Prime Video", bundleIDs: ["com.amazon.aiv.AIVApp"], titleKeywords: ["Prime Video"]),
+        VideoSource(name: "Netflix", titleKeywords: ["Netflix"]),
+        VideoSource(name: "Disney+", bundleIDs: ["com.disney.disneyplus"], titleKeywords: ["Disney+"]),
+        VideoSource(name: "Apple TV", bundleIDs: ["com.apple.TV"], titleKeywords: ["Apple TV+"]),
+        VideoSource(name: "HBO Max", titleKeywords: ["HBO Max", "| Max"]),
+        VideoSource(name: "Hulu", titleKeywords: ["Hulu"]),
+        VideoSource(name: "YouTube", titleKeywords: ["- YouTube"]),
+        VideoSource(name: "VLC", bundleIDs: ["org.videolan.vlc"]),
+        VideoSource(name: "IINA", bundleIDs: ["com.colliderli.iina"]),
+        VideoSource(name: "Infuse", bundleIDs: ["com.firecore.infuse"]),
+        VideoSource(name: "QuickTime Player", bundleIDs: ["com.apple.QuickTimePlayerX"]),
+    ]
+
+    /// The known source a window belongs to, if any (native app match wins).
+    public static func detect(_ w: WindowInfo) -> VideoSource? {
+        known.first { $0.nativeMatch(w) } ?? known.first { $0.titleMatch(w) }
+    }
+}
+
+public struct WindowMatch: Equatable, Sendable {
+    public var window: WindowInfo
+    public var source: VideoSource?
+}
+
 public enum WindowMatcher {
-    /// Known bundle IDs of the native Prime Video app on macOS.
-    public static let primeVideoBundleIDs: Set<String> = ["com.amazon.aiv.AIVApp"]
     static let minimumSide: Double = 200
 
-    /// Picks the largest window matching `query` (app name or title, case-insensitive),
-    /// or, with no query, the native Prime Video app, else any window titled "Prime Video".
-    public static func bestMatch(in windows: [WindowInfo], query: String?) -> WindowInfo? {
+    /// Picks the window to capture.
+    /// - No query: the largest window of any known video source, native apps before browser tabs.
+    /// - Query naming a known source ("netflix"): that source's windows.
+    /// - Any other query: windows whose app name, bundle ID or title contains it.
+    public static func bestMatch(in windows: [WindowInfo], query: String?) -> WindowMatch? {
         let usable = windows.filter { $0.width >= minimumSide && $0.height >= minimumSide }
-        let candidates: [WindowInfo]
-        if let q = query?.lowercased(), !q.isEmpty {
-            candidates = usable.filter {
+        let q = query?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+
+        let sources: [VideoSource]
+        if q.isEmpty {
+            sources = VideoSource.known
+        } else if let named = VideoSource.known.first(where: { $0.name.lowercased() == q || $0.name.lowercased().hasPrefix(q) }) {
+            sources = [named]
+        } else {
+            let hits = usable.filter {
                 $0.appName.lowercased().contains(q) || $0.title.lowercased().contains(q) || $0.bundleID.lowercased().contains(q)
             }
-        } else {
-            let native = usable.filter {
-                primeVideoBundleIDs.contains($0.bundleID) || $0.appName.lowercased() == "prime video"
-            }
-            candidates = native.isEmpty ? usable.filter { $0.title.lowercased().contains("prime video") } : native
+            return hits.max { $0.area < $1.area }.map { WindowMatch(window: $0, source: VideoSource.detect($0)) }
         }
-        return candidates.max { $0.area < $1.area }
+
+        // Rank: native app match (2) beats title match (1); then larger window.
+        func rank(_ w: WindowInfo) -> (Int, VideoSource)? {
+            if let s = sources.first(where: { $0.nativeMatch(w) }) { return (2, s) }
+            if let s = sources.first(where: { $0.titleMatch(w) }) { return (1, s) }
+            return nil
+        }
+        let ranked = usable.compactMap { w in rank(w).map { (w, $0.0, $0.1) } }
+        guard let best = ranked.max(by: { ($0.1, $0.0.area) < ($1.1, $1.0.area) }) else { return nil }
+        return WindowMatch(window: best.0, source: best.2)
     }
 }
 

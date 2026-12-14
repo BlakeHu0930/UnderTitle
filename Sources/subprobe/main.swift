@@ -7,12 +7,14 @@ import SubtitleCore
 import UniformTypeIdentifiers
 import Vision
 
-// subprobe — feasibility test: can we read Prime Video subtitles from the screen?
+// subprobe — feasibility test: can we read subtitles of a video app from the screen?
+// Works with any window; auto-detects known services (Prime Video, Netflix, Disney+,
+// Apple TV, YouTube, VLC, IINA… see VideoSource.known), native app or browser tab.
 //
-//   subprobe --list                 list capturable windows
-//   subprobe [--app QUERY] [--interval 0.5] [--duration 60] [--out DIR]
+//   subprobe --list                 list capturable windows (known players marked ▶)
+//   subprobe [--app NAME|QUERY] [--region 0.33] [--interval 0.5] [--duration 60] [--out DIR]
 //
-// Captures the matched window every interval, crops the bottom third, OCRs it
+// Captures the matched window every interval, crops the bottom part (--region), OCRs it
 // (Vision, accurate, en-US) and prints each new subtitle with a timestamp.
 // Saves the first full frame and its crop as PNGs and reports if the frame is black (DRM).
 
@@ -20,6 +22,7 @@ struct Options {
     var list = false
     var image: String?
     var app: String?
+    var region: Double?
     var interval = 0.5
     var duration = 60.0
     var out = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("probe-output")
@@ -31,11 +34,12 @@ struct Options {
             case "--list": list = true
             case "--app": app = it.next()
             case "--image": image = it.next()
+            case "--region": region = Double(it.next() ?? "")
             case "--interval": interval = Double(it.next() ?? "") ?? interval
             case "--duration": duration = Double(it.next() ?? "") ?? duration
             case "--out": out = URL(fileURLWithPath: it.next() ?? out.path)
             case "-h", "--help":
-                print("usage: subprobe [--list] [--image PNG (OCR a saved frame, no capture)] [--app QUERY] [--interval SEC] [--duration SEC (0 = forever)] [--out DIR]")
+                print("usage: subprobe [--list] [--image PNG (OCR a saved frame, no capture)] [--app NAME|QUERY (e.g. netflix, prime, vlc, safari)] [--region FRACTION (bottom part to OCR, default 1/3)] [--interval SEC] [--duration SEC (0 = forever)] [--out DIR]")
                 exit(0)
             default: fail("unknown argument \(a)")
             }
@@ -110,11 +114,11 @@ if let path = opts.image {
     guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
           let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { fail("cannot read \(path)") }
     let s = stats(of: img)
-    let crop = img.cropping(to: SubtitleRegion.bottomFraction(1.0 / 3.0, ofWidth: img.width, height: img.height)) ?? img
+    let crop = img.cropping(to: SubtitleRegion.bottomFraction(opts.region ?? 1.0 / 3.0, ofWidth: img.width, height: img.height)) ?? img
     let t = Date()
     let lines = try recognize(crop)
     print("\(img.width)x\(img.height), mean luma \(Int(s.meanLuma)), black: \(s.looksBlack), OCR \(Int(Date().timeIntervalSince(t) * 1000)) ms")
-    print(lines.isEmpty ? "(no text in bottom third)" : lines.joined(separator: "\n"))
+    print(lines.isEmpty ? "(no text in subtitle region)" : lines.joined(separator: "\n"))
     exit(0)
 }
 
@@ -136,18 +140,22 @@ do {
 let windows = content.windows
 if opts.list {
     for w in windows.map(info).sorted(by: { $0.appName < $1.appName }) where w.width >= 100 {
-        print(String(format: "%6u  %-24@ %5.0fx%-5.0f %@  [%@]", w.id, w.appName as NSString, w.width, w.height,
-                     w.title as NSString, w.bundleID as NSString))
+        let src = VideoSource.detect(w).map { "▶ \($0.name)" } ?? ""
+        print(String(format: "%6u  %-14@ %-22@ %5.0fx%-5.0f %@  [%@]", w.id, src as NSString, w.appName as NSString,
+                     w.width, w.height, w.title as NSString, w.bundleID as NSString))
     }
+    print("\nKnown services: " + VideoSource.known.map(\.name).joined(separator: ", ") + ". Any other window: --app <name or title text>.")
     exit(0)
 }
 
 guard let match = WindowMatcher.bestMatch(in: windows.map(info), query: opts.app),
-      let window = windows.first(where: { $0.windowID == match.id }) else {
-    fail("no matching window found\(opts.app.map { " for '\($0)'" } ?? " (Prime Video app or a 'Prime Video' browser tab)"). Try --list.")
+      let window = windows.first(where: { $0.windowID == match.window.id }) else {
+    fail("no matching window found\(opts.app.map { " for '\($0)'" } ?? " (no known video app or tab: \(VideoSource.known.map(\.name).joined(separator: ", ")))"). Try --list, then --app.")
 }
 
-print("[\(stamp())] capturing window \(match.id): \(match.appName) — \"\(match.title)\" \(Int(match.width))x\(Int(match.height))")
+let w = match.window
+let regionFraction = opts.region ?? match.source?.subtitleFraction ?? 1.0 / 3.0
+print("[\(stamp())] capturing \(match.source?.name ?? "window") — \(w.appName) \"\(w.title)\" #\(w.id) \(Int(w.width))x\(Int(w.height)), OCR bottom \(Int(regionFraction * 100))%")
 
 let scale = NSScreen.main?.backingScaleFactor ?? 2
 let filter = SCContentFilter(desktopIndependentWindow: window)
@@ -170,13 +178,13 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
         let s = stats(of: frame)
         if s.looksBlack { blackFrames += 1 }
 
-        let rect = SubtitleRegion.bottomFraction(1.0 / 3.0, ofWidth: frame.width, height: frame.height)
+        let rect = SubtitleRegion.bottomFraction(regionFraction, ofWidth: frame.width, height: frame.height)
         guard let crop = frame.cropping(to: rect) else { continue }
 
         if !savedFirst {
             savedFirst = true
             savePNG(frame, to: opts.out.appendingPathComponent("frame.png"))
-            savePNG(crop, to: opts.out.appendingPathComponent("frame-bottom-third.png"))
+            savePNG(crop, to: opts.out.appendingPathComponent("frame-subtitle-region.png"))
             print("[\(stamp())] saved \(opts.out.path)/frame.png  (\(frame.width)x\(frame.height), mean luma \(Int(s.meanLuma)), max \(s.maxLuma))\(s.looksBlack ? "  ⚠️ FRAME IS BLACK — likely DRM-protected" : "")")
         }
 
@@ -195,5 +203,5 @@ while opts.duration == 0 || Date().timeIntervalSince(start) < opts.duration {
 print("""
 
 summary: \(frames) frames, \(blackFrames) black, \(subtitles) distinct subtitle lines.
-verdict: \(frames == 0 ? "NO FRAMES CAPTURED" : blackFrames == frames ? "BLOCKED — every frame was black (DRM). Screen capture approach won't work as-is." : subtitles > 0 ? "WORKS — subtitles were read from the screen." : "Frames are visible but no text was read: check subtitles are on and in the bottom third.")
+verdict: \(frames == 0 ? "NO FRAMES CAPTURED" : blackFrames == frames ? "BLOCKED — every frame was black (DRM). Screen capture approach won't work as-is." : subtitles > 0 ? "WORKS — subtitles were read from the screen." : "Frames are visible but no text was read: check subtitles are on and inside the OCR region (try --region 0.5).")
 """)
