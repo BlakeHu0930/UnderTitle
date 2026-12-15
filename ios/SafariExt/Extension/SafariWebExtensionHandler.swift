@@ -1,0 +1,40 @@
+import Foundation
+import SafariServices
+import Translation
+
+/// Receives "translate this subtitle" messages from the extension's JavaScript and answers with
+/// Apple's on-device translation (the language pack must be downloaded in the Undertitle Web app first).
+final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
+    func beginRequest(with context: NSExtensionContext) {
+        let item = context.inputItems.first as? NSExtensionItem
+        let message = item?.userInfo?[SFExtensionMessageKey] as? [String: Any] ?? [:]
+        let text = message["text"] as? String ?? ""
+        let target = UserDefaults(suiteName: WebShared.appGroup)?.string(forKey: WebShared.targetKey) ?? "zh"
+        Task {
+            var reply: [String: Any]
+            do {
+                reply = ["translation": try await WebTranslator.shared.translate(text, target: target)]
+            } catch {
+                reply = ["error": "translation failed (\(target)): \(error.localizedDescription)"]
+            }
+            let response = NSExtensionItem()
+            response.userInfo = [SFExtensionMessageKey: reply]
+            context.completeRequest(returningItems: [response], completionHandler: nil)
+        }
+    }
+}
+
+actor WebTranslator {
+    static let shared = WebTranslator()
+    private var session: TranslationSession?
+    private var sessionTarget = ""
+
+    func translate(_ text: String, target: String) async throws -> String {
+        if session == nil || sessionTarget != target {
+            session = TranslationSession(installedSource: Locale.Language(identifier: "en"),
+                                         target: Locale.Language(identifier: target))
+            sessionTarget = target
+        }
+        return try await session!.translate(text).targetText
+    }
+}

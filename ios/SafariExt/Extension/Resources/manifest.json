@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Undertitle",
+  "version": "0.1",
+  "description": "Shows a translation under the English subtitles on Prime Video and other video sites.",
+  "icons": { "48": "images/icon-48.png", "128": "images/icon-128.png" },
+  "background": { "scripts": ["background.js"], "type": "module" },
+  "content_scripts": [
+    {
+      "js": ["content.js"],
+      "matches": [
+        "*://*.primevideo.com/*",
+        "*://*.amazon.com/*", "*://*.amazon.co.uk/*", "*://*.amazon.de/*", "*://*.amazon.co.jp/*",
+        "*://*.netflix.com/*", "*://*.youtube.com/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": ["nativeMessaging"]
+}
