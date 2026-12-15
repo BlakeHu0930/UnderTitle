@@ -125,6 +125,14 @@
   function updateBadge() {
     const age = (Date.now() - state.started) / 1000;
     let text;
+    if (state.found && state.missing) {
+      const m = state.missing;
+      badge.style.display = "block";
+      badge.textContent = m.kind === "unsupported"
+        ? `Undertitle: Apple's translation doesn't offer ${m.source} → ${m.target}.`
+        : `Undertitle: the ${m.source} → ${m.target} language pack isn't downloaded.\nTap the extensions menu (left of the address bar) → Undertitle → Download.`;
+      return;
+    }
     if (state.found) {
       text = `Undertitle ${VERSION} ✓ subtitles found (${state.selector})\ntranslated ${state.translations}, waiting ${T.pending.size}` +
         (state.error ? `\n⚠️ ${state.error}` : "") + (state.translations === 0 ? `\n${T.summary}` : "");
@@ -139,6 +147,7 @@
   /** Resolves to the translation, or null when the line is already in the target language. */
   function translate(text, source = "", context = "") {
     const lang = target;
+    if (state.missing && state.missing.target === lang && Date.now() < state.missing.until) return Promise.reject(new Error("missing"));
     if (sourceOverride) source = sourceOverride;
     if (cache.has(text)) return Promise.resolve(cache.get(text));
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("no reply in 8 s (extension background / app)")), 8000));
@@ -149,6 +158,11 @@
         browser.storage.local.set({ lastSource: r.source }).catch(() => {});
       }
       if (r && r.same) { cache.set(text, null); return null; }
+      if (r && r.missing) {
+        state.missing = { source: r.source, target: lang, until: Date.now() + 4000, kind: r.missing };
+        throw new Error("missing");
+      }
+      state.missing = null;
       if (r && r.translation) { cache.set(text, r.translation); state.translations++; state.error = ""; return r.translation; }
       throw new Error((r && r.error) || "no reply");
     });
@@ -157,7 +171,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v9";
+  const VERSION = "v10";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
@@ -233,7 +247,7 @@
           const text = dualCueText(original, zh);          // set, never append
           T.trans.set(c, zh);
           if (c.text !== text) { c.text = text; T.translated++; }
-        }).catch((e) => { state.error = String(e.message || e).slice(0, 120); })
+        }).catch((e) => { if (String(e.message) !== "missing") state.error = String(e.message || e).slice(0, 120); })
           .finally(() => T.pending.delete(c));
       }
     }
@@ -261,6 +275,7 @@
     const found = findCaptions();
     if (!found) { line.style.display = "none"; removeDom(); state.last = ""; state.shown = null; updateBadge(); return; }
     state.found = true; state.selector = found.sel;
+    shrinkPageCaptions(found.els);
     const text = normalize(found.els.map((e) => e.innerText));
     if (text !== state.last) {
       state.last = text;
@@ -270,7 +285,7 @@
         if (state.last !== text) return;
         state.shown = zh;
         if (zh !== null) insertDom(findCaptions(), zh);
-      }).catch((e) => { state.error = String(e.message || e).slice(0, 120); });
+      }).catch((e) => { if (String(e.message) !== "missing") state.error = String(e.message || e).slice(0, 120); });
     } else if (state.shown) {
       insertDom(found, state.shown); // the site may have re-drawn its captions
     }
@@ -309,6 +324,20 @@
       const leaf = Array.from(o.querySelectorAll("*")).find((e) => !e.children.length) || o;
       leaf.style.color = color === "yellow" ? YELLOW : "";
     });
+  }
+
+  // With two lines, the site's caption size is too big for the small in-page player: shrink both lines a bit.
+  // (Full screen uses Safari's own subtitle rendering, which already looks right.)
+  const PAGE_SCALE = 0.8;
+  function shrinkPageCaptions(els) {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    for (const el of els) {
+      if (el.dataset.utSet && el.style.fontSize === el.dataset.utSet) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (!px) continue;
+      const v = Math.round(px * PAGE_SCALE * 10) / 10 + "px";
+      el.style.fontSize = v; el.dataset.utSet = v;
+    }
   }
 
   function removeDom() { document.querySelectorAll("[data-undertitle]").forEach((o) => o.remove()); }

@@ -16,18 +16,24 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             reply(context, ["ok": true])
             return
         }
+        if message["type"] as? String == "statuses" {
+            let src = message["source"] as? String ?? "en"
+            let targets = message["targets"] as? [String] ?? []
+            Task {
+                var out: [String: String] = [:]
+                let a = LanguageAvailability()
+                for t in targets {
+                    out[t] = PackStatus.name(await a.status(from: Locale.Language(identifier: src), to: Locale.Language(identifier: t)))
+                }
+                reply(context, ["statuses": out])
+            }
+            return
+        }
         if message["type"] as? String == "status" {
             let src = message["source"] as? String ?? "en", tgt = message["target"] as? String ?? "zh"
             Task {
                 let st = await LanguageAvailability().status(from: Locale.Language(identifier: src), to: Locale.Language(identifier: tgt))
-                let name: String
-                switch st {
-                case .installed: name = "installed"
-                case .supported: name = "supported"
-                case .unsupported: name = "unsupported"
-                @unknown default: name = "unknown"
-                }
-                reply(context, ["status": name])
+                reply(context, ["status": PackStatus.name(st)])
             }
             return
         }
@@ -37,6 +43,12 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         let source = given.isEmpty ? LanguageGuess.guess(text: text, context: message["context"] as? String ?? "") : given
         Task {
             if LanguageGuess.same(source, target) { reply(context, ["same": true, "source": source]); return }
+            let st = await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
+            if st != .installed {
+                reply(context, ["missing": PackStatus.name(st), "source": source,
+                                "error": "\(LanguageGuess.name(source)) → \(LanguageGuess.name(target)) not downloaded"])
+                return
+            }
             do {
                 let out = try await withTimeout(6) { try await WebTranslator.shared.translate(text, source: source, target: target) }
                 reply(context, ["translation": out, "source": source])
@@ -97,5 +109,16 @@ func withTimeout<T: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () 
         let r = try await g.next()!
         g.cancelAll()
         return r
+    }
+}
+
+enum PackStatus {
+    static func name(_ s: LanguageAvailability.Status) -> String {
+        switch s {
+        case .installed: return "installed"
+        case .supported: return "supported"
+        case .unsupported: return "unsupported"
+        @unknown default: return "unknown"
+        }
     }
 }

@@ -13,70 +13,93 @@ private func sampleLine(_ lang: String) -> String {
      "de": "Wohin gehst du heute Abend?", "zh": "你今晚去哪儿？"][lang] ?? "Where are you going tonight?"
 }
 
+/// Language packs: pick the subtitle language, see every target as downloaded (✓) or not (Download),
+/// and download with one tap. Opened from the Safari extension's Download button via undertitle-web://download.
 struct SetupView: View {
-    @AppStorage(WebShared.targetKey, store: UserDefaults(suiteName: WebShared.appGroup)) private var target = "zh"
     @State private var source = "en"
-    @State private var languages: [Locale.Language] = []
-    @State private var status = ""
+    @State private var languages: [String] = []
+    @State private var statuses: [String: LanguageAvailability.Status] = [:]
+    @State private var downloading: String?
+    @State private var message = ""
     @State private var config: TranslationSession.Configuration?
-    @State private var sample = ""
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     Picker("Subtitles in", selection: $source) {
-                        ForEach(languages, id: \.minimalIdentifier) { l in
-                            Text(name(l.minimalIdentifier)).tag(l.minimalIdentifier)
+                        ForEach(languages, id: \.self) { Text(name($0)).tag($0) }
+                    }
+                    if !message.isEmpty { Text(message).font(.footnote) }
+                } header: { Text("Language packs") } footer: {
+                    Text("Each pair downloads once and then works offline. In Safari, Undertitle finds the subtitle language by itself and uses any pair that's downloaded.")
+                }
+                Section("Translate \(name(source)) into") {
+                    ForEach(languages.filter { $0 != source }, id: \.self) { code in
+                        HStack {
+                            Text(name(code))
+                            Spacer()
+                            switch statuses[code] {
+                            case .installed?:
+                                Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                            case .supported?:
+                                if downloading == code { ProgressView() }
+                                else { Button("Download") { download(code) }.buttonStyle(.bordered) }
+                            case .unsupported?:
+                                Text("Not available").foregroundStyle(.secondary).font(.callout)
+                            default:
+                                ProgressView()
+                            }
                         }
                     }
-                    Picker("Translate into", selection: $target) {
-                        ForEach(languages, id: \.minimalIdentifier) { l in
-                            Text(name(l.minimalIdentifier)).tag(l.minimalIdentifier)
-                        }
-                    }
-                    Button("Download languages & test") {
-                        status = "Preparing…"; sample = ""
-                        config = .init(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
-                        config?.invalidate()
-                    }
-                    if !status.isEmpty { Text(status).font(.footnote) }
-                    if !sample.isEmpty { Text(sample).font(.callout) }
-                } header: { Text("1. Download languages") } footer: {
-                    Text("Download once for each pair you watch, e.g. English → Chinese, Spanish → Chinese, Japanese → Chinese. In Safari, the extension detects the subtitle language by itself; choose the language to translate into from Safari's extension menu → Undertitle.")
                 }
-                Section("2. Turn on the extension") {
-                    Text("Settings → Apps → Safari → Extensions → Undertitle → turn on, and set “primevideo.com” (or All Websites) to Allow.\nOr in Safari: tap the page menu (left of the address) → Manage Extensions → Undertitle.")
-                        .font(.callout)
-                }
-                Section("3. Watch") {
-                    Text("Open primevideo.com in Safari, play an English show with English subtitles on. The translation appears under each subtitle. A small blue Undertitle label at the top-left shows what the extension found; if something is wrong, screenshot it.")
+                Section("Turn on the extension") {
+                    Text("Settings → Apps → Safari → Extensions → Undertitle → on, and allow it on the websites you watch. In Safari, the menu left of the address bar → Undertitle sets the languages and the color.")
                         .font(.callout)
                 }
             }
             .navigationTitle("Undertitle Web")
-            // Opened from the extension menu's "Download this language pair": start that download right away.
+            .task {
+                let all = await LanguageAvailability().supportedLanguages.map(\.minimalIdentifier)
+                languages = Array(Set(all)).sorted { name($0) < name($1) }
+                await refresh()
+            }
+            .onChange(of: source) { Task { await refresh() } }
             .onOpenURL { url in
                 let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
                 if let s = items.first(where: { $0.name == "source" })?.value, !s.isEmpty { source = s }
-                if let t = items.first(where: { $0.name == "target" })?.value, !t.isEmpty { target = t }
-                status = "Preparing…"; sample = ""
-                config = .init(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
-                config?.invalidate()
-            }
-            .task {
-                let all = await LanguageAvailability().supportedLanguages
-                languages = all.sorted { name($0.minimalIdentifier) < name($1.minimalIdentifier) }
+                if let t = items.first(where: { $0.name == "target" })?.value, !t.isEmpty { download(t) }
             }
             .translationTask(config) { session in
+                let target = downloading ?? ""
                 do {
                     try await session.prepareTranslation()
                     let r = try await session.translate(sampleLine(source))
-                    await MainActor.run { sample = "“\(sampleLine(source))” → \(r.targetText)"; status = "Ready ✓ \(name(source)) → \(name(target)). You can go back to Safari." }
+                    await MainActor.run {
+                        message = "✓ \(name(source)) → \(name(target)) downloaded. “\(sampleLine(source))” → \(r.targetText)\nYou can go back to Safari."
+                    }
                 } catch {
-                    await MainActor.run { status = "Error: \(error.localizedDescription)" }
+                    await MainActor.run { message = "Download didn't finish: \(error.localizedDescription)" }
                 }
+                await MainActor.run { downloading = nil }
+                await refresh()
             }
         }
+    }
+
+    private func download(_ target: String) {
+        downloading = target
+        message = "Downloading \(name(source)) → \(name(target))…"
+        config = .init(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
+        config?.invalidate()
+    }
+
+    private func refresh() async {
+        let a = LanguageAvailability()
+        var out: [String: LanguageAvailability.Status] = [:]
+        for code in languages where code != source {
+            out[code] = await a.status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: code))
+        }
+        await MainActor.run { statuses = out }
     }
 }

@@ -1,29 +1,31 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 16px -apple-system, sans-serif; margin: 16px; min-width: 280px; }
-  h1 { font-size: 18px; margin: 0 0 12px; }
-  label { display: block; font-size: 13px; opacity: .7; margin: 12px 0 4px; }
-  select { font-size: 17px; width: 100%; padding: 8px; border-radius: 8px; }
-  .row { display: flex; gap: 8px; }
-  .row button { flex: 1; font-size: 16px; padding: 10px; border-radius: 10px; border: 2px solid transparent; background: #333; }
-  .row button.on { border-color: #0a84ff; }
-  #yellow { color: rgb(255,237,140); } #white { color: #fff; }
-  #status { font-size: 14px; margin-top: 14px; min-height: 1.4em; }
-  #download { display: none; width: 100%; margin-top: 8px; font-size: 16px; padding: 10px; border-radius: 10px;
-              border: 0; background: #0a84ff; color: #fff; }
+  :root { color-scheme: light dark; --line: rgba(128,128,128,.25); }
+  body { font: 16px -apple-system, sans-serif; margin: 14px 16px; min-width: 290px; }
+  h1 { font-size: 17px; margin: 0 0 10px; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .field span { font-size: 15px; white-space: nowrap; }
+  select { font-size: 15px; max-width: 62%; padding: 4px 6px; border-radius: 7px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { font: 14px -apple-system, sans-serif; padding: 4px 12px; border: 0; background: transparent; color: inherit; }
+  .seg button.on { background: rgba(10,132,255,.9); color: #fff; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; border: 1px solid rgba(0,0,0,.3); }
+  #status { font-size: 14px; margin-top: 12px; line-height: 1.35; }
+  #status.missing { color: #ff9f0a; }
+  #download { display: none; width: 100%; margin-top: 8px; font-size: 15px; padding: 9px; border-radius: 9px; border: 0; background: #0a84ff; color: #fff; }
+  #legend { font-size: 12px; opacity: .6; margin-top: 10px; }
 </style></head>
 <body>
   <h1>Undertitle</h1>
-  <label for="source">Subtitles are in</label>
-  <select id="source"></select>
-  <label for="lang">Translate into</label>
-  <select id="lang"></select>
-  <label>Translation color</label>
-  <div class="row"><button id="yellow">Yellow</button><button id="white">White</button></div>
+  <div class="field"><span>Subtitles in</span><select id="source"></select></div>
+  <div class="field"><span>Translate into</span><select id="lang"></select></div>
+  <div class="field"><span>Color</span>
+    <div class="seg"><button id="yellow"><i class="dot" style="background:rgb(255,237,140)"></i>Yellow</button><button id="white"><i class="dot" style="background:#fff"></i>White</button></div>
+  </div>
   <div id="status"></div>
-  <button id="download">Download this language pair</button>
+  <button id="download">Download now</button>
+  <div id="legend">✓ downloaded · ↓ needs a one-time download</div>
   <script src="languages.js"></script>
   <script src="popup.js"></script>
 </body></html>
