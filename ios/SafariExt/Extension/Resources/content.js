@@ -170,7 +170,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v11";
+  const VERSION = "v12";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
@@ -315,7 +315,30 @@
     if (getComputedStyle(lineEl).display.startsWith("inline")) ours.style.display = "block";
     ours.style.pointerEvents = "none";
     lineEl.after(ours);
+    unifyBox(box, last);
     restyleDom();
+  }
+
+  // Sites like YouTube give every caption run its own square background, so our line became a second,
+  // differently sized bar. Instead: one rounded box around both lines, centered, like the full-screen look.
+  function unifyBox(box, seg) {
+    if (box.classList.contains("ut-box")) return;
+    const bg = getComputedStyle(seg).backgroundColor;
+    if (!bg || bg === "transparent" || bg === "rgba(0, 0, 0, 0)") return; // site draws no bars: nothing to fix
+    if (!document.getElementById("ut-box-style")) {
+      const st = document.createElement("style");
+      st.id = "ut-box-style";
+      st.textContent = `
+        .ut-box { display: inline-block !important; background: var(--ut-bg) !important; border-radius: 10px !important;
+                  padding: .25em .6em !important; text-align: center !important; box-sizing: border-box !important; }
+        .ut-box > * { display: block !important; text-align: center !important; }
+        .ut-box * { background: transparent !important; box-shadow: none !important; }
+        .ut-win { text-align: center !important; }`;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    box.style.setProperty("--ut-bg", bg);
+    box.classList.add("ut-box");
+    if (box.parentElement) box.parentElement.classList.add("ut-win");
   }
 
   function restyleDom() {
@@ -339,7 +362,11 @@
     }
   }
 
-  function removeDom() { document.querySelectorAll("[data-undertitle]").forEach((o) => o.remove()); }
+  function removeDom() {
+    document.querySelectorAll("[data-undertitle]").forEach((o) => o.remove());
+    document.querySelectorAll(".ut-box").forEach((b) => b.classList.remove("ut-box"));
+    document.querySelectorAll(".ut-win").forEach((b) => b.classList.remove("ut-win"));
+  }
 
   function position(rect) {
     const h = line.offsetHeight || 24;
