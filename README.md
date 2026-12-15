@@ -49,8 +49,15 @@ the story and pick up the language at the same time.
   downloads it.
 
 <p align="center">
-  <img src="docs/images/extension-menu-zh.jpg" width="320" alt="The Undertitle menu in Safari (Chinese UI, dark mode)">
-  <br><sub>The extension menu in Safari, with the device set to Chinese</sub>
+  <img src="docs/images/guide/youtube-page-player.jpg" width="520" alt="Japanese subtitle with its Chinese translation"><br>
+  <img src="docs/images/guide/prime-video-safari.jpg" width="520" alt="Prime Video in Safari: English subtitle with Chinese translation">
+</p>
+
+<p align="center">
+  <img src="docs/images/guide/extension-menu.jpg" width="380" alt="The Undertitle menu in Safari">
+  &nbsp;
+  <img src="docs/images/guide/app-home.jpg" width="300" alt="The Undertitle Web app">
+  <br><sub>Left: the extension menu in Safari. Right: the Undertitle Web app.</sub>
 </p>
 
 ## Get started
@@ -109,7 +116,8 @@ scripts/                build-app.sh (Mac), build-ios.sh (iPhone/iPad), package.
 
 ## Documentation
 
-- [User guide](docs/user-guide.md): setup, everyday use, language packs, troubleshooting
+- [User guide](docs/user-guide.md): illustrated setup, permissions, settings, language packs, troubleshooting
+- [Release notes 1.0.0](docs/releases/v1.0.0.md)
 - [Building](docs/building.md): requirements, signing, build and install, tests, release packaging
 - [Architecture](docs/architecture.md): how subtitles are found, translated and drawn
 - [Privacy](docs/privacy.md): what stays on your device (everything, by default)
