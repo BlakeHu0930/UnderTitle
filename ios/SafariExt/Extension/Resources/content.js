@@ -112,9 +112,11 @@
   }
 
   function translate(text) {
+    const lang = target;
     if (cache.has(text)) return Promise.resolve(cache.get(text));
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("no reply in 8 s (extension background / app)")), 8000));
-    return Promise.race([browser.runtime.sendMessage({ type: "translate", text }), timeout]).then((r) => {
+    return Promise.race([browser.runtime.sendMessage({ type: "translate", text, target: lang }), timeout]).then((r) => {
+      if (lang !== target) throw new Error("language changed");
       if (r && r.translation) { cache.set(text, r.translation); state.translations++; state.error = ""; return r.translation; }
       throw new Error((r && r.error) || "no reply");
     });
@@ -123,8 +125,19 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v4";
-  const T = { cues: 0, translated: 0, edited: new WeakMap(), pending: new Set(), styled: false, summary: "" };
+  const VERSION = "v5";
+  const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), pending: new Set(), styled: false, summary: "" };
+
+  // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
+  let target = "zh";
+  browser.storage.local.get("target").then((r) => { if (r && r.target) target = r.target; }).catch(() => {});
+  browser.storage.onChanged.addListener((changes) => {
+    if (!changes.target) return;
+    target = changes.target.newValue || "zh";
+    cache.clear(); state.error = ""; T.translated = 0;
+    for (const [cue, original] of T.originals) { cue.text = original; T.edited.delete(cue); }
+    T.originals.clear();
+  });
 
   function trackSummary() {
     return Array.from(document.querySelectorAll("video")).map((v, i) =>
@@ -164,6 +177,7 @@
         translate(en).then((zh) => {
           if (cuePlain(c.text).trim() !== original) return; // Prime changed it meanwhile
           const text = dualCueText(c.text, zh);
+          if (!T.originals.has(c)) T.originals.set(c, c.text);
           c.text = text; T.edited.set(c, text); T.translated++;
         }).catch((e) => { state.error = String(e.message || e).slice(0, 120); })
           .finally(() => T.pending.delete(c));

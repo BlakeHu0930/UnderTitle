@@ -17,7 +17,8 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             context.completeRequest(returningItems: [response], completionHandler: nil)
             return
         }
-        let target = UserDefaults(suiteName: WebShared.appGroup)?.string(forKey: WebShared.targetKey) ?? "zh"
+        let target = (message["target"] as? String)
+            ?? UserDefaults(suiteName: WebShared.appGroup)?.string(forKey: WebShared.targetKey) ?? "zh"
         Task {
             var reply: [String: Any]
             do {
@@ -49,7 +50,7 @@ actor WebTranslator {
 }
 
 struct TimeoutError: LocalizedError {
-    var errorDescription: String? { "timed out — is the language downloaded in the Undertitle Web app?" }
+    var errorDescription: String? { "language not downloaded — open the Undertitle Web app, pick this language, tap Download" }
 }
 
 func withTimeout<T: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
