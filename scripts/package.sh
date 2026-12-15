@@ -15,4 +15,4 @@ rm -f releases/Undertitle.dmg
 hdiutil create -volname "Undertitle $VERSION" -srcfolder "$DMG_DIR" -fs HFS+ -format UDZO -ov releases/Undertitle.dmg >/dev/null
 rm -rf "$DMG_DIR"
 (cd ios/SafariExt/Extension && ditto -c -k Resources "../../../releases/Undertitle-safari-extension-$VERSION.zip")
-shasum -a 256 releases/Undertitle.dmg releases/*-"$VERSION".zip | tee "releases/SHA256SUMS-$VERSION.txt"
+(cd releases && shasum -a 256 Undertitle.dmg *-"$VERSION".zip)  | tee "releases/SHA256SUMS-$VERSION.txt"

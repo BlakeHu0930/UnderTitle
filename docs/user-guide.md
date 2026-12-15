@@ -142,7 +142,7 @@ On the Mac, Undertitle is a menu bar app. It reads the subtitles from the screen
 under them. It works in **any** player: the Prime Video app, Netflix, Disney+ and Apple TV in a browser or app,
 YouTube, VLC, IINA… in a window, in Picture in Picture or in full screen.
 
-**You need:** macOS 26 or later.
+**You need:** macOS 26 or later, on an Apple silicon or Intel Mac.
 
 ### 1. Install and open
 
