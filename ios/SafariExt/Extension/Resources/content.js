@@ -101,7 +101,8 @@
     const age = (Date.now() - state.started) / 1000;
     let text;
     if (state.found) {
-      text = `Undertitle ${VERSION} ✓ subtitles found (${state.selector})\ntranslated ${state.translations}` + (state.error ? `\n⚠️ ${state.error}` : "");
+      text = `Undertitle ${VERSION} ✓ subtitles found (${state.selector})\ntranslated ${state.translations}, waiting ${T.pending.size}` +
+        (state.error ? `\n⚠️ ${state.error}` : "") + (state.translations === 0 ? `\n${T.summary}` : "");
       if (!state.error && state.translations > 3 && age > 20) { badge.style.display = "none"; return; }
     } else {
       text = `Undertitle ${VERSION}: looking for subtitles…\n${trackSummary()}\n${candidatesSummary()}`;
@@ -112,7 +113,8 @@
 
   function translate(text) {
     if (cache.has(text)) return Promise.resolve(cache.get(text));
-    return browser.runtime.sendMessage({ type: "translate", text }).then((r) => {
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("no reply in 8 s (extension background / app)")), 8000));
+    return Promise.race([browser.runtime.sendMessage({ type: "translate", text }), timeout]).then((r) => {
       if (r && r.translation) { cache.set(text, r.translation); state.translations++; state.error = ""; return r.translation; }
       throw new Error((r && r.error) || "no reply");
     });
@@ -121,7 +123,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v3";
+  const VERSION = "v4";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   function trackSummary() {

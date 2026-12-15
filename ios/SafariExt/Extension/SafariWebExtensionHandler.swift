@@ -9,6 +9,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         let item = context.inputItems.first as? NSExtensionItem
         let message = item?.userInfo?[SFExtensionMessageKey] as? [String: Any] ?? [:]
         let text = message["text"] as? String ?? ""
+        WebShared.appendLog("handler got \(message["type"] as? String ?? "?")")
         if message["type"] as? String == "log" {
             WebShared.appendLog(text)
             let response = NSExtensionItem()
@@ -20,7 +21,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         Task {
             var reply: [String: Any]
             do {
-                reply = ["translation": try await WebTranslator.shared.translate(text, target: target)]
+                reply = ["translation": try await withTimeout(6) { try await WebTranslator.shared.translate(text, target: target) }]
             } catch {
                 reply = ["error": "translation failed (\(target)): \(error.localizedDescription)"]
                 WebShared.appendLog("translate error: \(error)")
@@ -44,5 +45,19 @@ actor WebTranslator {
             sessionTarget = target
         }
         return try await session!.translate(text).targetText
+    }
+}
+
+struct TimeoutError: LocalizedError {
+    var errorDescription: String? { "timed out — is the language downloaded in the Undertitle Web app?" }
+}
+
+func withTimeout<T: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+    try await withThrowingTaskGroup(of: T.self) { g in
+        g.addTask { try await work() }
+        g.addTask { try await Task.sleep(for: .seconds(seconds)); throw TimeoutError() }
+        let r = try await g.next()!
+        g.cancelAll()
+        return r
     }
 }

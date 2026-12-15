@@ -1,9 +1,9 @@
 // Relays messages from the page (translate / log) to the app's native handler.
-browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+// Safari prefers a returned Promise over sendResponse + `return true`.
+browser.runtime.onMessage.addListener((msg) => {
   if (!msg || (msg.type !== "translate" && msg.type !== "log")) return;
-  browser.runtime
+  return browser.runtime
     .sendNativeMessage("app.undertitle.web.mga42", msg)
-    .then((r) => sendResponse(r || { error: "empty reply" }))
-    .catch((e) => sendResponse({ error: String(e && e.message ? e.message : e) }));
-  return true; // async response
+    .then((r) => r || { error: "empty reply from app" })
+    .catch((e) => ({ error: "native: " + String(e && e.message ? e.message : e) }));
 });
