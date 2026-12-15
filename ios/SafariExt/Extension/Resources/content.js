@@ -128,9 +128,8 @@
     if (state.found && state.missing) {
       const m = state.missing;
       badge.style.display = "block";
-      badge.textContent = m.kind === "unsupported"
-        ? `Undertitle: Apple's translation doesn't offer ${m.source} → ${m.target}.`
-        : `Undertitle: the ${m.source} → ${m.target} language pack isn't downloaded.\nTap the extensions menu (left of the address bar) → Undertitle → Download.`;
+      const names = [shortName(m.source), shortName(m.target)];
+      badge.textContent = browser.i18n.getMessage(m.kind === "unsupported" ? "badgeUnsupported" : "badgeMissing", names);
       return;
     }
     if (state.found) {
@@ -171,7 +170,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v10";
+  const VERSION = "v11";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.

@@ -1,0 +1,106 @@
+{
+ "extName": {
+  "message": "Undertitle"
+ },
+ "extDescription": {
+  "message": "在网页视频的字幕下方显示你所选语言的翻译。"
+ },
+ "subtitlesIn": {
+  "message": "字幕语言"
+ },
+ "translateInto": {
+  "message": "翻译为"
+ },
+ "color": {
+  "message": "颜色"
+ },
+ "yellow": {
+  "message": "黄色"
+ },
+ "white": {
+  "message": "白色"
+ },
+ "automatic": {
+  "message": "自动识别"
+ },
+ "automaticNow": {
+  "message": "自动识别（$P1$）",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "statusReady": {
+  "message": "$P1$ → $P2$ 已下载，可以使用。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusMissing": {
+  "message": "$P1$ → $P2$ 尚未下载。点按下方按钮会打开 App 下载一次，回到 Safari 后会自动开始翻译。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusUnsupported": {
+  "message": "Apple 翻译暂不支持 $P1$ → $P2$。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "checking": {
+  "message": "正在检查语言包…"
+ },
+ "couldntCheck": {
+  "message": "无法检查语言包。"
+ },
+ "downloadButton": {
+  "message": "下载$P1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "legend": {
+  "message": "✓ 已下载   ↓ 需下载一次   ✕ 不支持"
+ },
+ "badgeMissing": {
+  "message": "Undertitle：$P1$ → $P2$ 语言包尚未下载。\n请点地址栏左侧的扩展菜单 → Undertitle → 下载。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "badgeUnsupported": {
+  "message": "Undertitle：Apple 翻译暂不支持 $P1$ → $P2$。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ }
+}

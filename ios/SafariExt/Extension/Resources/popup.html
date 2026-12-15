@@ -1,31 +1,58 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { color-scheme: light dark; --line: rgba(128,128,128,.25); }
-  body { font: 16px -apple-system, sans-serif; margin: 14px 16px; min-width: 290px; }
-  h1 { font-size: 17px; margin: 0 0 10px; }
-  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-  .field span { font-size: 15px; white-space: nowrap; }
-  select { font-size: 15px; max-width: 62%; padding: 4px 6px; border-radius: 7px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg button { font: 14px -apple-system, sans-serif; padding: 4px 12px; border: 0; background: transparent; color: inherit; }
-  .seg button.on { background: rgba(10,132,255,.9); color: #fff; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; border: 1px solid rgba(0,0,0,.3); }
-  #status { font-size: 14px; margin-top: 12px; line-height: 1.35; }
-  #status.missing { color: #ff9f0a; }
-  #download { display: none; width: 100%; margin-top: 8px; font-size: 15px; padding: 9px; border-radius: 9px; border: 0; background: #0a84ff; color: #fff; }
-  #legend { font-size: 12px; opacity: .6; margin-top: 10px; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7; --panel: #ffffff; --text: #0b0d10; --dim: #6b7280; --line: rgba(15,23,42,.10);
+    --accent: #0a84ff; --ok: #16a34a; --warn: #d97706; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0d10; --panel: #14171c; --text: #e8eaee; --dim: #8b93a1; --line: rgba(255,255,255,.08);
+            --accent: #3b9bff; --ok: #34d399; --warn: #fbbf24; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px; min-width: 300px; background: var(--bg); color: var(--text);
+         font: 15px -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  header { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; }
+  header b { font: 600 12px var(--mono); letter-spacing: .16em; }
+  header i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); box-shadow: 0 0 0 3px var(--line); }
+  header i.ok { background: var(--ok); } header i.warn { background: var(--warn); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; min-height: 46px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .label { font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--text);
+           font: 15px -apple-system, system-ui, sans-serif; text-align: right; text-align-last: right;
+           max-width: 64%; padding: 2px 16px 2px 0; outline: none;
+           background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+           background-position: right 5px center, right 0 center; background-size: 5px 5px; background-repeat: no-repeat; }
+  .swatches { display: flex; align-items: center; gap: 10px; }
+  .swatches span { font: 11px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; min-width: 52px; text-align: right; }
+  .sw { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); padding: 0; cursor: pointer;
+        box-shadow: 0 0 0 2px var(--panel); transition: box-shadow .15s; }
+  .sw.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+  #yellow { background: rgb(255,237,140); } #white { background: #fff; }
+  .status { display: flex; gap: 8px; align-items: flex-start; margin: 12px 2px 0; font-size: 13px; line-height: 1.4; color: var(--dim); }
+  .status i { flex: none; width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; background: var(--dim); }
+  .status.ok i { background: var(--ok); } .status.warn i { background: var(--warn); } .status.warn { color: var(--text); }
+  #download { display: none; width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--accent);
+              background: transparent; color: var(--accent); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  #legend { margin: 12px 2px 0; font: 10.5px var(--mono); letter-spacing: .04em; color: var(--dim); }
 </style></head>
 <body>
-  <h1>Undertitle</h1>
-  <div class="field"><span>Subtitles in</span><select id="source"></select></div>
-  <div class="field"><span>Translate into</span><select id="lang"></select></div>
-  <div class="field"><span>Color</span>
-    <div class="seg"><button id="yellow"><i class="dot" style="background:rgb(255,237,140)"></i>Yellow</button><button id="white"><i class="dot" style="background:#fff"></i>White</button></div>
+  <header><i id="dot"></i><b>UNDERTITLE</b></header>
+  <div class="panel">
+    <div class="row"><span class="label" data-i18n="subtitlesIn"></span><select id="source"></select></div>
+    <div class="row"><span class="label" data-i18n="translateInto"></span><select id="lang"></select></div>
+    <div class="row"><span class="label" data-i18n="color"></span>
+      <div class="swatches"><span id="colorName"></span>
+        <button class="sw" id="yellow" aria-label="yellow"></button><button class="sw" id="white" aria-label="white"></button>
+      </div>
+    </div>
   </div>
-  <div id="status"></div>
-  <button id="download">Download now</button>
-  <div id="legend">✓ downloaded · ↓ needs a one-time download</div>
+  <div class="status" id="statusBox"><i></i><div id="status"></div></div>
+  <button id="download"></button>
+  <div id="legend" data-i18n="legend"></div>
   <script src="languages.js"></script>
   <script src="popup.js"></script>
 </body></html>

@@ -1,0 +1,106 @@
+{
+ "extName": {
+  "message": "Undertitle"
+ },
+ "extDescription": {
+  "message": "Muestra una traducción debajo de los subtítulos de los vídeos web, en el idioma que elijas."
+ },
+ "subtitlesIn": {
+  "message": "Subtítulos"
+ },
+ "translateInto": {
+  "message": "Traducir a"
+ },
+ "color": {
+  "message": "Color"
+ },
+ "yellow": {
+  "message": "Amarillo"
+ },
+ "white": {
+  "message": "Blanco"
+ },
+ "automatic": {
+  "message": "Automático"
+ },
+ "automaticNow": {
+  "message": "Automático ($P1$)",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "statusReady": {
+  "message": "$P1$ → $P2$ está descargado y listo.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusMissing": {
+  "message": "$P1$ → $P2$ aún no está descargado. Se abrirá la app para descargarlo una vez; al volver, la traducción empieza sola.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusUnsupported": {
+  "message": "La traducción de Apple no ofrece $P1$ → $P2$.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "checking": {
+  "message": "Comprobando paquetes de idioma…"
+ },
+ "couldntCheck": {
+  "message": "No se pudieron comprobar los paquetes de idioma."
+ },
+ "downloadButton": {
+  "message": "Descargar $P1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "legend": {
+  "message": "✓ descargado   ↓ descarga única   ✕ no disponible"
+ },
+ "badgeMissing": {
+  "message": "Undertitle: el paquete $P1$ → $P2$ no está descargado.\nMenú de extensiones (a la izquierda de la dirección) → Undertitle → Descargar.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "badgeUnsupported": {
+  "message": "Undertitle: la traducción de Apple no ofrece $P1$ → $P2$.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ }
+}

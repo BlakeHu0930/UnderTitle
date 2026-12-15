@@ -1,9 +1,16 @@
-// Languages Apple Translation offers from English (identifiers as Apple uses them).
-const UNDERTITLE_LANGUAGES = [
-  ["zh", "中文（简体） Chinese, Simplified"], ["zh-Hant", "中文（繁體） Chinese, Traditional"],
-  ["ja", "日本語 Japanese"], ["ko", "한국어 Korean"], ["es", "Español Spanish"], ["fr", "Français French"],
-  ["de", "Deutsch German"], ["it", "Italiano Italian"], ["pt", "Português Portuguese"], ["ru", "Русский Russian"],
-  ["ar", "العربية Arabic"], ["hi", "हिन्दी Hindi"], ["vi", "Tiếng Việt Vietnamese"], ["th", "ไทย Thai"],
-  ["id", "Bahasa Indonesia"], ["tr", "Türkçe Turkish"], ["pl", "Polski Polish"], ["nl", "Nederlands Dutch"],
-  ["uk", "Українська Ukrainian"],
-];
+// Languages Apple Translation offers (identifiers as Apple uses them). Names come from Intl in the
+// phone's language, plus each language's own name.
+const UNDERTITLE_CODES = ["zh", "zh-Hant", "en", "ja", "ko", "es", "fr", "de", "it", "pt", "ru", "ar", "hi", "vi", "th", "id", "tr", "pl", "nl", "uk"];
+const UI_LANG = (browser.i18n && browser.i18n.getUILanguage && browser.i18n.getUILanguage()) || navigator.language || "en";
+function languageName(code) {
+  const tag = code === "zh" ? "zh-Hans" : code;
+  try {
+    const local = new Intl.DisplayNames([UI_LANG], { type: "language" }).of(tag);
+    const own = new Intl.DisplayNames([tag], { type: "language" }).of(tag);
+    return local && own && local !== own ? `${local} · ${own}` : (local || own || code);
+  } catch (e) { return code; }
+}
+function shortName(code) {
+  const tag = code === "zh" ? "zh-Hans" : code;
+  try { return new Intl.DisplayNames([UI_LANG], { type: "language" }).of(tag) || code; } catch (e) { return code; }
+}

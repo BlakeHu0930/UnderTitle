@@ -1,0 +1,106 @@
+{
+ "extName": {
+  "message": "Undertitle"
+ },
+ "extDescription": {
+  "message": "Shows a translation under the subtitles of videos on websites, in the language you choose."
+ },
+ "subtitlesIn": {
+  "message": "Subtitles"
+ },
+ "translateInto": {
+  "message": "Translate to"
+ },
+ "color": {
+  "message": "Color"
+ },
+ "yellow": {
+  "message": "Yellow"
+ },
+ "white": {
+  "message": "White"
+ },
+ "automatic": {
+  "message": "Automatic"
+ },
+ "automaticNow": {
+  "message": "Automatic ($P1$)",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "statusReady": {
+  "message": "$P1$ → $P2$ is downloaded and ready.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusMissing": {
+  "message": "$P1$ → $P2$ isn't downloaded yet. The app opens to download it once; then come back and translation starts by itself.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusUnsupported": {
+  "message": "Apple's translation doesn't offer $P1$ → $P2$.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "checking": {
+  "message": "Checking language packs…"
+ },
+ "couldntCheck": {
+  "message": "Couldn't check the language packs."
+ },
+ "downloadButton": {
+  "message": "Download $P1$",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "legend": {
+  "message": "✓ downloaded   ↓ one-time download   ✕ not offered"
+ },
+ "badgeMissing": {
+  "message": "Undertitle: the $P1$ → $P2$ language pack isn't downloaded.\nOpen the extensions menu (left of the address bar) → Undertitle → Download.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "badgeUnsupported": {
+  "message": "Undertitle: Apple's translation doesn't offer $P1$ → $P2$.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ }
+}

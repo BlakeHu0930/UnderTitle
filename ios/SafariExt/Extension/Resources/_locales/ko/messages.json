@@ -1,0 +1,106 @@
+{
+ "extName": {
+  "message": "Undertitle"
+ },
+ "extDescription": {
+  "message": "웹사이트 동영상 자막 아래에 원하는 언어의 번역을 표시합니다."
+ },
+ "subtitlesIn": {
+  "message": "자막 언어"
+ },
+ "translateInto": {
+  "message": "번역 언어"
+ },
+ "color": {
+  "message": "색상"
+ },
+ "yellow": {
+  "message": "노란색"
+ },
+ "white": {
+  "message": "흰색"
+ },
+ "automatic": {
+  "message": "자동"
+ },
+ "automaticNow": {
+  "message": "자동 ($P1$)",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "statusReady": {
+  "message": "$P1$ → $P2$ 다운로드 완료, 사용할 수 있습니다.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusMissing": {
+  "message": "$P1$ → $P2$ 이(가) 아직 다운로드되지 않았습니다. 아래 버튼으로 앱을 열어 한 번 다운로드한 뒤 Safari로 돌아오면 자동으로 번역됩니다.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusUnsupported": {
+  "message": "Apple 번역은 $P1$ → $P2$ 을(를) 지원하지 않습니다.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "checking": {
+  "message": "언어 팩 확인 중…"
+ },
+ "couldntCheck": {
+  "message": "언어 팩을 확인할 수 없습니다."
+ },
+ "downloadButton": {
+  "message": "$P1$ 다운로드",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "legend": {
+  "message": "✓ 다운로드됨   ↓ 다운로드 필요   ✕ 미지원"
+ },
+ "badgeMissing": {
+  "message": "Undertitle: $P1$ → $P2$ 언어 팩이 다운로드되지 않았습니다.\n주소창 왼쪽 확장 프로그램 메뉴 → Undertitle → 다운로드.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "badgeUnsupported": {
+  "message": "Undertitle: Apple 번역은 $P1$ → $P2$ 을(를) 지원하지 않습니다.",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ }
+}

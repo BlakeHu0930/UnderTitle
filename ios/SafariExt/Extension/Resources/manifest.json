@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Undertitle",
-  "version": "0.6",
-  "description": "Shows a translation under the subtitles of videos on websites like Prime Video, in the language you choose.",
+  "name": "__MSG_extName__",
+  "version": "0.11",
+  "description": "__MSG_extDescription__",
   "icons": {
     "48": "images/icon-48.png",
     "128": "images/icon-128.png"
@@ -16,6 +16,7 @@
   "content_scripts": [
     {
       "js": [
+        "languages.js",
         "content.js"
       ],
       "matches": [
@@ -35,5 +36,6 @@
       "48": "images/icon-48.png",
       "128": "images/icon-128.png"
     }
-  }
+  },
+  "default_locale": "en"
 }

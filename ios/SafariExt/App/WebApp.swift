@@ -76,10 +76,11 @@ struct SetupView: View {
                     try await session.prepareTranslation()
                     let r = try await session.translate(sampleLine(source))
                     await MainActor.run {
-                        message = "✓ \(name(source)) → \(name(target)) downloaded. “\(sampleLine(source))” → \(r.targetText)\nYou can go back to Safari."
+                        message = String(localized: "✓ \(name(source)) → \(name(target)) downloaded. You can go back to Safari.")
+                            + "\n“\(sampleLine(source))” → \(r.targetText)"
                     }
                 } catch {
-                    await MainActor.run { message = "Download didn't finish: \(error.localizedDescription)" }
+                    await MainActor.run { message = String(localized: "Download didn't finish: \(error.localizedDescription)") }
                 }
                 await MainActor.run { downloading = nil }
                 await refresh()
@@ -89,7 +90,7 @@ struct SetupView: View {
 
     private func download(_ target: String) {
         downloading = target
-        message = "Downloading \(name(source)) → \(name(target))…"
+        message = String(localized: "Downloading \(name(source)) → \(name(target))…")
         config = .init(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
         config?.invalidate()
     }

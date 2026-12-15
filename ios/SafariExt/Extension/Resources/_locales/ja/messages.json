@@ -1,0 +1,106 @@
+{
+ "extName": {
+  "message": "Undertitle"
+ },
+ "extDescription": {
+  "message": "Webサイトの動画字幕の下に、選んだ言語の翻訳を表示します。"
+ },
+ "subtitlesIn": {
+  "message": "字幕の言語"
+ },
+ "translateInto": {
+  "message": "翻訳先"
+ },
+ "color": {
+  "message": "色"
+ },
+ "yellow": {
+  "message": "黄色"
+ },
+ "white": {
+  "message": "白"
+ },
+ "automatic": {
+  "message": "自動"
+ },
+ "automaticNow": {
+  "message": "自動（$P1$）",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "statusReady": {
+  "message": "$P1$ → $P2$ はダウンロード済みです。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusMissing": {
+  "message": "$P1$ → $P2$ はまだダウンロードされていません。下のボタンでアプリを開いて一度だけダウンロードし、Safari に戻ると自動で翻訳が始まります。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "statusUnsupported": {
+  "message": "Apple の翻訳は $P1$ → $P2$ に対応していません。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "checking": {
+  "message": "言語パックを確認中…"
+ },
+ "couldntCheck": {
+  "message": "言語パックを確認できませんでした。"
+ },
+ "downloadButton": {
+  "message": "$P1$をダウンロード",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   }
+  }
+ },
+ "legend": {
+  "message": "✓ ダウンロード済み   ↓ 要ダウンロード   ✕ 非対応"
+ },
+ "badgeMissing": {
+  "message": "Undertitle：$P1$ → $P2$ の言語パックが未ダウンロードです。\nアドレスバー左の拡張機能メニュー → Undertitle → ダウンロード。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ },
+ "badgeUnsupported": {
+  "message": "Undertitle：Apple の翻訳は $P1$ → $P2$ に対応していません。",
+  "placeholders": {
+   "p1": {
+    "content": "$1"
+   },
+   "p2": {
+    "content": "$2"
+   }
+  }
+ }
+}
