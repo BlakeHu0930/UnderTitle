@@ -27,7 +27,17 @@
     return { top: Math.max(0, captionRect.top - gap - lineHeight), where: "above" };
   }
 
-  const Core = { SELECTORS, normalize, placement };
+  /** Plain text of a WebVTT cue: tags like <i> removed, lines kept. */
+  function cuePlain(text) {
+    return String(text || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ");
+  }
+
+  /** The cue we show: the original English lines, then the translation as its own styled line. */
+  function dualCueText(original, translation) {
+    return `${original}\n<c.undertitle>${translation.replace(/</g, "&lt;")}</c>`;
+  }
+
+  const Core = { SELECTORS, normalize, placement, cuePlain, dualCueText };
   if (typeof module !== "undefined" && module.exports) { module.exports = Core; return; }
 
   // ---------- page logic ----------
@@ -81,8 +91,10 @@
       const c = String(e.className).split(/\s+/).find((x) => /caption|subtitle|timedtext/i.test(x));
       if (c) seen.set(c, (seen.get(c) || 0) + 1);
     });
-    const vids = document.querySelectorAll("video").length;
-    return `videos ${vids}; classes: ` + (Array.from(seen.keys()).slice(0, 6).join(", ") || "none");
+    const vids = Array.from(document.querySelectorAll("video"));
+    const tracks = vids.flatMap((v) => Array.from(v.textTracks || []))
+      .map((t) => `${t.kind}/${t.language || "?"}/${t.mode}/${t.cues ? t.cues.length : "-"}`);
+    return `videos ${vids.length}; tracks: ${tracks.join(" ") || "none"}; classes: ` + (Array.from(seen.keys()).slice(0, 6).join(", ") || "none");
   }
 
   function updateBadge() {
@@ -106,8 +118,72 @@
     });
   }
 
+  // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
+  const T = { source: null, ours: null, done: new Map(), pending: 0, cues: 0, translated: 0, styled: false };
+
+  function sourceTrack(video) {
+    const all = Array.from(video.textTracks || []).filter((t) => t !== T.ours && t.label !== "Undertitle");
+    // The subtitle track the user turned on: showing, or the one we hid ourselves.
+    return all.find((t) => t.mode === "showing") || (T.source && all.includes(T.source) && T.source.mode === "hidden" ? T.source : null);
+  }
+
+  function trackTick() {
+    const video = Array.from(document.querySelectorAll("video")).find((v) => v.textTracks && v.textTracks.length);
+    if (!video) return false;
+    const src = sourceTrack(video);
+    if (!src) {
+      if (T.ours) T.ours.mode = "disabled"; // subtitles turned off in the player
+      return Array.from(video.textTracks).some((t) => t.label !== "Undertitle");
+    }
+    if (!T.styled) {
+      const st = document.createElement("style");
+      st.textContent = "::cue(.undertitle){color:rgb(255,237,140)}";
+      (document.head || document.documentElement).appendChild(st);
+      T.styled = true;
+    }
+    if (src !== T.source) { T.source = src; T.done.clear(); if (T.ours) clearOurs(); }
+    if (!T.ours || !Array.from(video.textTracks).includes(T.ours)) {
+      T.ours = video.addTextTrack("subtitles", "Undertitle", src.language || "en");
+      T.done.clear();
+    }
+    const cues = Array.from(src.cues || []);
+    T.cues = cues.length;
+    // Translate cues around the playhead first, two at a time.
+    const now = video.currentTime;
+    const todo = cues.filter((c) => c.endTime >= now - 1 && c.startTime <= now + 120 && !T.done.has(key(c)))
+      .sort((a, b) => a.startTime - b.startTime);
+    for (const c of todo) {
+      if (T.pending >= 2) break;
+      const k = key(c);
+      const original = cuePlain(c.text).trim();
+      const en = normalize(original.split("\n"));
+      if (!en) { T.done.set(k, null); continue; }
+      T.done.set(k, "pending"); T.pending++;
+      translate(en).then((zh) => {
+        const cue = new VTTCue(c.startTime, c.endTime, dualCueText(original, zh));
+        cue.line = c.line; cue.snapToLines = c.snapToLines; cue.align = c.align || "center";
+        T.ours.addCue(cue); T.done.set(k, cue); T.translated++;
+      }).catch((e) => { T.done.delete(k); state.error = String(e.message || e).slice(0, 120); })
+        .finally(() => { T.pending--; });
+    }
+    // Show ours instead of the original, once we have something to show.
+    if (T.translated > 0) {
+      if (src.mode === "showing") src.mode = "hidden";
+      if (T.ours.mode !== "showing") T.ours.mode = "showing";
+    }
+    state.found = true;
+    state.selector = `video track ${src.language || ""} · cues ${T.cues}`;
+    state.translations = T.translated;
+    return true;
+  }
+
+  function key(c) { return `${c.startTime.toFixed(2)}|${c.text}`; }
+  function clearOurs() { Array.from(T.ours.cues || []).forEach((c) => T.ours.removeCue(c)); }
+
   function tick() {
     ensureNodes();
+    try { if (trackTick()) { line.style.display = "none"; updateBadge(); return; } }
+    catch (e) { state.error = "track: " + String(e.message || e).slice(0, 100); }
     const found = findCaptions();
     if (!found) { line.style.display = "none"; updateBadge(); return; }
     state.found = true; state.selector = found.sel;

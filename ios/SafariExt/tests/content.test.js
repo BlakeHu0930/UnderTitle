@@ -23,3 +23,10 @@ test("places line below the subtitle when it fits", () => {
 test("places line above when there's no room below", () => {
   assert.deepStrictEqual(Core.placement({ top: 760, bottom: 790 }, 30, 800), { top: 726, where: "above" });
 });
+test("strips cue markup", () => {
+  assert.strictEqual(Core.cuePlain("<i>Scott?</i> &amp; Stiles"), "Scott? & Stiles");
+});
+test("dual cue: English lines then styled translation", () => {
+  assert.strictEqual(Core.dualCueText("You make the cut,\nyou play.", "你入选了，就能上场。"),
+    "You make the cut,\nyou play.\n<c.undertitle>你入选了，就能上场。</c>");
+});
