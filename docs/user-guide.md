@@ -146,8 +146,8 @@ YouTube, VLC, IINA… in a window, in Picture in Picture or in full screen.
 
 ### 1. Install and open
 
-1. Download **Undertitle-mac-1.0.0.zip** from the [Releases page](../../../releases) and double-click it to unzip.
-2. Drag **Undertitle** into your **Applications** folder.
+1. [Download **Undertitle.dmg**](https://github.com/BlakeHu0930/UnderTitle/releases/latest/download/Undertitle.dmg) (also on the [Releases page](../../../releases)) and double-click it.
+2. In the window that opens, drag **Undertitle** onto the **Applications** folder. Then eject the disk image.
 3. Open it. This version isn't notarized by Apple yet, so the first time macOS says it can't verify the developer:
    - Click **Done** (not *Move to Trash*).
    - Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to

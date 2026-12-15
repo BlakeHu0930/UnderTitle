@@ -68,6 +68,7 @@ This writes to `releases/` (gitignored):
 
 | File | What |
 |---|---|
+| `Undertitle.dmg` | The Mac app as a disk image (drag to Applications). No version in the name, so `releases/latest/download/Undertitle.dmg` always links to the newest one |
 | `Undertitle-mac-<version>.zip` | The Mac app, ready to unzip and run |
 | `Undertitle-safari-extension-<version>.zip` | The extension's web files (manifest, scripts, menu, locales) |
 | `SHA256SUMS-<version>.txt` | Checksums |

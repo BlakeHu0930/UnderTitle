@@ -17,6 +17,12 @@
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-lightgrey">
 </p>
 
+<p align="center">
+  <a href="https://github.com/BlakeHu0930/UnderTitle/releases/latest/download/Undertitle.dmg"><img alt="Download for Mac" src="https://img.shields.io/badge/Download%20for%20Mac-Undertitle.dmg-0a84ff?style=for-the-badge&logo=apple&logoColor=white" height="40"></a>
+  &nbsp;
+  <a href="docs/user-guide.md#iphone-and-ipad"><img alt="iPhone and iPad setup" src="https://img.shields.io/badge/iPhone%20%26%20iPad-setup%20guide-333333?style=for-the-badge&logo=safari&logoColor=white" height="40"></a>
+</p>
+
 ---
 
 Streaming services let you pick **one** subtitle language. Undertitle shows two lines: the original
@@ -82,7 +88,7 @@ the story and pick up the language at the same time.
 
 ### Mac in 60 seconds
 
-1. Download `Undertitle-mac-1.0.0.zip` from [Releases](../../releases), unzip, and move **Undertitle** to Applications.
+1. [Download **Undertitle.dmg**](https://github.com/BlakeHu0930/UnderTitle/releases/latest/download/Undertitle.dmg), open it and drag **Undertitle** to **Applications**.
 2. Open it. It lives in the menu bar. Allow **Screen Recording** when asked, then quit and reopen it.
 3. Play a show with subtitles on. The translation appears right under them, even in full screen.
 
