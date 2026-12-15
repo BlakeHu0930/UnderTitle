@@ -14,6 +14,7 @@
   <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-black">
   <img alt="On-device translation" src="https://img.shields.io/badge/translation-on--device-2ea44f">
   <img alt="Version" src="https://img.shields.io/badge/version-1.0.0-blue">
+  <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-lightgrey">
 </p>
 
 ---
@@ -122,6 +123,10 @@ scripts/                build-app.sh (Mac), build-ios.sh (iPhone/iPad), package.
 - Chrome and Edge versions of the extension
 - Optional AI translation (DeepSeek and others) on iPhone and iPad
 - Tap a word to look it up; save lines to review later
+
+## License
+
+[MIT](LICENSE) © 2026 Xiang
 
 ## Acknowledgements
 
