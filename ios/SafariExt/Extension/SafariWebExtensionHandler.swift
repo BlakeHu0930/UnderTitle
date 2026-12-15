@@ -16,6 +16,21 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             reply(context, ["ok": true])
             return
         }
+        if message["type"] as? String == "status" {
+            let src = message["source"] as? String ?? "en", tgt = message["target"] as? String ?? "zh"
+            Task {
+                let st = await LanguageAvailability().status(from: Locale.Language(identifier: src), to: Locale.Language(identifier: tgt))
+                let name: String
+                switch st {
+                case .installed: name = "installed"
+                case .supported: name = "supported"
+                case .unsupported: name = "unsupported"
+                @unknown default: name = "unknown"
+                }
+                reply(context, ["status": name])
+            }
+            return
+        }
         let target = (message["target"] as? String)
             ?? UserDefaults(suiteName: WebShared.appGroup)?.string(forKey: WebShared.targetKey) ?? "zh"
         let given = message["source"] as? String ?? ""

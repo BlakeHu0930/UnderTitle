@@ -1,18 +1,29 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body { font: 16px -apple-system, sans-serif; margin: 16px; min-width: 260px; color: #111; }
-  @media (prefers-color-scheme: dark) { body { color: #eee; background: #1c1c1e; } }
+  :root { color-scheme: light dark; }
+  body { font: 16px -apple-system, sans-serif; margin: 16px; min-width: 280px; }
   h1 { font-size: 18px; margin: 0 0 12px; }
+  label { display: block; font-size: 13px; opacity: .7; margin: 12px 0 4px; }
   select { font-size: 17px; width: 100%; padding: 8px; border-radius: 8px; }
-  p { font-size: 13px; opacity: .75; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; font-size: 16px; padding: 10px; border-radius: 10px; border: 2px solid transparent; background: #333; }
+  .row button.on { border-color: #0a84ff; }
+  #yellow { color: rgb(255,237,140); } #white { color: #fff; }
+  #status { font-size: 14px; margin-top: 14px; min-height: 1.4em; }
+  #download { display: none; width: 100%; margin-top: 8px; font-size: 16px; padding: 10px; border-radius: 10px;
+              border: 0; background: #0a84ff; color: #fff; }
 </style></head>
 <body>
   <h1>Undertitle</h1>
-  <label for="lang">Translate subtitles into</label>
+  <label for="source">Subtitles are in</label>
+  <select id="source"></select>
+  <label for="lang">Translate into</label>
   <select id="lang"></select>
-  <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="hl"> Show translation in yellow</label>
-  <p id="note">Changes apply right away. If a language shows ⚠️ on the video, download it once in the Undertitle Web app.</p>
+  <label>Translation color</label>
+  <div class="row"><button id="yellow">Yellow</button><button id="white">White</button></div>
+  <div id="status"></div>
+  <button id="download">Download this language pair</button>
   <script src="languages.js"></script>
   <script src="popup.js"></script>
 </body></html>

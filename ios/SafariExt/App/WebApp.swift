@@ -55,6 +55,15 @@ struct SetupView: View {
                 }
             }
             .navigationTitle("Undertitle Web")
+            // Opened from the extension menu's "Download this language pair": start that download right away.
+            .onOpenURL { url in
+                let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                if let s = items.first(where: { $0.name == "source" })?.value, !s.isEmpty { source = s }
+                if let t = items.first(where: { $0.name == "target" })?.value, !t.isEmpty { target = t }
+                status = "Preparing…"; sample = ""
+                config = .init(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
+                config?.invalidate()
+            }
             .task {
                 let all = await LanguageAvailability().supportedLanguages
                 languages = all.sorted { name($0.minimalIdentifier) < name($1.minimalIdentifier) }
@@ -63,7 +72,7 @@ struct SetupView: View {
                 do {
                     try await session.prepareTranslation()
                     let r = try await session.translate(sampleLine(source))
-                    await MainActor.run { sample = "“\(sampleLine(source))” → \(r.targetText)"; status = "Ready ✓ \(name(source)) → \(name(target))" }
+                    await MainActor.run { sample = "“\(sampleLine(source))” → \(r.targetText)"; status = "Ready ✓ \(name(source)) → \(name(target)). You can go back to Safari." }
                 } catch {
                     await MainActor.run { status = "Error: \(error.localizedDescription)" }
                 }

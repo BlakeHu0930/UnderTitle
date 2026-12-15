@@ -4,9 +4,9 @@
   // ---------- pure helpers (unit-tested with node) ----------
   const SELECTORS = [
     ".atvwebplayersdk-captions-text",          // Prime Video web player
-    '[class*="captions-text"]',
+    ".ytp-caption-segment",                     // YouTube (most specific first: one element per text run)
     ".player-timedtext-text-container",         // Netflix
-    ".ytp-caption-segment",                     // YouTube
+    '[class*="captions-text"]',
     '[class*="caption-text"]',
     '[class*="subtitle-text"]',
   ];
@@ -100,7 +100,9 @@
 
   function findCaptions() {
     for (const sel of SELECTORS) {
-      const els = Array.from(document.querySelectorAll(sel)).filter((e) => e.offsetParent !== null || e.getClientRects().length);
+      const els = Array.from(document.querySelectorAll(sel))
+        .filter((e) => !e.closest("[data-undertitle]"))
+        .filter((e) => e.offsetParent !== null || e.getClientRects().length);
       const nonEmpty = els.filter((e) => (e.innerText || "").trim());
       if (nonEmpty.length) return { sel, els: nonEmpty };
       if (els.length && !state.selector) state.selector = sel + " (empty)";
@@ -137,10 +139,15 @@
   /** Resolves to the translation, or null when the line is already in the target language. */
   function translate(text, source = "", context = "") {
     const lang = target;
+    if (sourceOverride) source = sourceOverride;
     if (cache.has(text)) return Promise.resolve(cache.get(text));
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("no reply in 8 s (extension background / app)")), 8000));
     return Promise.race([browser.runtime.sendMessage({ type: "translate", text, target: lang, source, context }), timeout]).then((r) => {
       if (lang !== target) throw new Error("language changed");
+      if (r && r.source && r.source !== state.lastSource) {
+        state.lastSource = r.source;
+        browser.storage.local.set({ lastSource: r.source }).catch(() => {});
+      }
       if (r && r.same) { cache.set(text, null); return null; }
       if (r && r.translation) { cache.set(text, r.translation); state.translations++; state.error = ""; return r.translation; }
       throw new Error((r && r.error) || "no reply");
@@ -150,31 +157,40 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v8";
+  const VERSION = "v9";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
   let target = "zh";
-  let highlight = false; // false: translation looks exactly like the original subtitle
-  browser.storage.local.get(["target", "highlight"]).then((r) => {
+  // Settings from the extension menu: translation color ("yellow" default, or "white" = like the original)
+  // and the subtitle language ("" = detect automatically).
+  let color = "yellow";
+  let sourceOverride = "";
+  const YELLOW = "rgb(255,237,140)";
+  browser.storage.local.get(["target", "color", "source"]).then((r) => {
     if (r && r.target) target = r.target;
-    highlight = !!(r && r.highlight); applyCueStyle();
+    color = (r && r.color) || "yellow"; sourceOverride = (r && r.source) || "";
+    applyCueStyle();
   }).catch(() => {});
   browser.storage.onChanged.addListener((changes) => {
-    if (changes.highlight) { highlight = !!changes.highlight.newValue; applyCueStyle(); }
+    if (changes.color) { color = changes.color.newValue || "yellow"; applyCueStyle(); restyleDom(); }
+    if (changes.source) { sourceOverride = changes.source.newValue || ""; retranslateAll(); }
   });
   let cueStyle;
   function applyCueStyle() {
     if (!cueStyle) { cueStyle = document.createElement("style"); (document.head || document.documentElement).appendChild(cueStyle); }
-    cueStyle.textContent = highlight ? "::cue(.undertitle){color:rgb(255,237,140)}" : "";
+    cueStyle.textContent = color === "yellow" ? `::cue(.undertitle){color:${YELLOW}}` : "";
   }
   browser.storage.onChanged.addListener((changes) => {
     if (!changes.target) return;
     target = changes.target.newValue || "zh";
-    cache.clear(); state.error = ""; T.translated = 0;
+    retranslateAll();
+  });
+  function retranslateAll() {
+    cache.clear(); state.error = ""; T.translated = 0; state.last = ""; removeDom();
     for (const [cue, original] of T.originals) { cue.text = original; T.trans.delete(cue); }
     T.originals.clear();
-  });
+  }
 
   function trackSummary() {
     return Array.from(document.querySelectorAll("video")).map((v, i) =>
@@ -243,36 +259,59 @@
     try { if (trackTick()) { line.style.display = "none"; updateBadge(); return; } }
     catch (e) { state.error = "track: " + String(e.message || e).slice(0, 100); }
     const found = findCaptions();
-    if (!found) { line.style.display = "none"; updateBadge(); return; }
+    if (!found) { line.style.display = "none"; removeDom(); state.last = ""; state.shown = null; updateBadge(); return; }
     state.found = true; state.selector = found.sel;
     const text = normalize(found.els.map((e) => e.innerText));
-    const rect = found.els.reduce((r, e) => {
-      const b = e.getBoundingClientRect();
-      return { top: Math.min(r.top, b.top), bottom: Math.max(r.bottom, b.bottom) };
-    }, { top: Infinity, bottom: -Infinity });
-    const size = parseFloat(getComputedStyle(found.els[0]).fontSize) || 18;
-    const cs = getComputedStyle(found.els[0]);
-    line.style.fontSize = size + "px";
-    line.style.fontFamily = cs.fontFamily;
-    line.style.fontWeight = cs.fontWeight;
-    line.style.color = highlight ? "rgb(255,237,140)" : cs.color;
-    const bg = getComputedStyle(found.els[0].parentElement || found.els[0]).backgroundColor;
-    line.style.background = /rgba?\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) ? bg : cs.backgroundColor;
-    line.style.textShadow = cs.textShadow;
-
     if (text !== state.last) {
       state.last = text;
-      if (!text) { line.style.display = "none"; return; }
+      removeDom();
+      if (!text) return;
       translate(text).then((zh) => {
         if (state.last !== text) return;
-        if (zh === null) { line.style.display = "none"; return; }
-        state.shown = zh; line.textContent = zh; line.style.display = "block"; position(rect);
+        state.shown = zh;
+        if (zh !== null) insertDom(findCaptions(), zh);
       }).catch((e) => { state.error = String(e.message || e).slice(0, 120); });
-    } else if (state.shown && line.style.display === "block") {
-      position(rect);
+    } else if (state.shown) {
+      insertDom(found, state.shown); // the site may have re-drawn its captions
     }
     updateBadge();
   }
+
+  // Page captions (YouTube, Netflix…): put the translation inside the site's own caption box, as a copy of
+  // its last caption line, so it gets exactly the same font, size and background, just one line lower.
+  function insertDom(found, zh) {
+    if (!found || !found.els.length) return;
+    const last = found.els[found.els.length - 1];
+    const parent = last.parentElement;
+    const lineEl = parent && parent !== document.body && parent.children.length <= 4 && !parent.matches("video, body") ? parent : last;
+    const box = lineEl.parentElement;
+    if (!box) return;
+    let ours = box.querySelector(":scope > [data-undertitle]");
+    if (ours && ours.dataset.text === zh) { if (box.lastElementChild !== ours) box.appendChild(ours); return; }
+    if (ours) ours.remove();
+    ours = lineEl.cloneNode(true);
+    ours.setAttribute("data-undertitle", "1");
+    ours.dataset.text = zh;
+    ours.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+    ours.removeAttribute("id");
+    const segs = ours === last ? [ours] : Array.from(ours.querySelectorAll("*")).filter((e) => !e.children.length);
+    const target = segs[0] || ours;
+    segs.slice(1).forEach((e) => e.remove());
+    target.textContent = zh;
+    if (getComputedStyle(lineEl).display.startsWith("inline")) ours.style.display = "block";
+    ours.style.pointerEvents = "none";
+    lineEl.after(ours);
+    restyleDom();
+  }
+
+  function restyleDom() {
+    document.querySelectorAll("[data-undertitle]").forEach((o) => {
+      const leaf = Array.from(o.querySelectorAll("*")).find((e) => !e.children.length) || o;
+      leaf.style.color = color === "yellow" ? YELLOW : "";
+    });
+  }
+
+  function removeDom() { document.querySelectorAll("[data-undertitle]").forEach((o) => o.remove()); }
 
   function position(rect) {
     const h = line.offsetHeight || 24;
