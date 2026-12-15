@@ -27,6 +27,8 @@ final class Probe: NSObject {
     var lastHeardAt: Date?
     var interruptions = 0
     var onDevice = false
+    var micLevel: Float = -160   // dBFS, latest
+    nonisolated(unsafe) static var levelAccum: (sum: Float, n: Int, peak: Float) = (0, 0, -160)
     var log: [String] = []
 
     let displayLayer = AVSampleBufferDisplayLayer()
@@ -85,6 +87,17 @@ final class Probe: NSObject {
             MainActor.assumeIsolated { self.enqueueFrame() }
         }
         // Speech recognition requests are limited to about a minute; restart regularly.
+        Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { t in
+            MainActor.assumeIsolated {
+                guard self.running else { t.invalidate(); return }
+                let a = Probe.levelAccum
+                let s = AVAudioSession.sharedInstance()
+                self.note(String(format: "mic level avg %.0f dB, peak %.0f dB | other audio playing: %@ | words %d",
+                                 a.n > 0 ? a.sum / Float(a.n) : -160, a.peak, s.isOtherAudioPlaying ? "yes" : "no",
+                                 self.wordsHeard + self.segmentWords))
+                Probe.levelAccum = (0, 0, -160)
+            }
+        }
         restartTimer = Timer.scheduledTimer(withTimeInterval: 50, repeats: true) { _ in
             MainActor.assumeIsolated { self.restartRecognition(reason: "periodic") }
         }
@@ -108,6 +121,17 @@ final class Probe: NSObject {
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 2048, format: input.outputFormat(forBus: 0)) { [weak self] buf, _ in
             self?.request?.append(buf)
+            // Loudness of what the mic hears (RMS in dBFS).
+            if let ch = buf.floatChannelData?[0], buf.frameLength > 0 {
+                var sum: Float = 0
+                for i in 0..<Int(buf.frameLength) { sum += ch[i] * ch[i] }
+                let db = 10 * log10(max(sum / Float(buf.frameLength), 1e-16))
+                DispatchQueue.main.async {
+                    Probe.levelAccum.sum += db; Probe.levelAccum.n += 1
+                    Probe.levelAccum.peak = max(Probe.levelAccum.peak, db)
+                    self?.micLevel = db
+                }
+            }
         }
         do { engine.prepare(); try engine.start() } catch { note("mic start error: \(error.localizedDescription)") }
         restartRecognition(reason: "start")
@@ -172,12 +196,12 @@ final class Probe: NSObject {
         let alive = running ? Int(Date().timeIntervalSince(startedAt)) : 0
         let ago = lastHeardAt.map { Int(Date().timeIntervalSince($0)) }
         let status = running
-            ? "⏱ \(alive)s   🎙 \(ago.map { "heard \($0)s ago" } ?? "listening…")   words \(wordsHeard + segmentWords)"
+            ? "⏱ \(alive)s  🔊 \(Int(micLevel)) dB  🎙 \(ago.map { "heard \($0)s ago" } ?? "listening…")   words \(wordsHeard + segmentWords)"
             : "Undertitle test: not started"
         guard let pb = Frame.render(status: status, text: heard.isEmpty ? "(nothing heard yet)" : heard),
               let sb = Frame.sampleBuffer(pb) else { return }
         let r = displayLayer.sampleBufferRenderer
-        if r.status == .failed { note("renderer failed, flushing"); r.flush() }
+        if r.status == .failed { r.flush() }
         r.enqueue(sb)
     }
 
