@@ -37,7 +37,17 @@
     return `${original}\n<c.undertitle>${translation.replace(/</g, "&lt;")}</c>`;
   }
 
-  const Core = { SELECTORS, normalize, placement, cuePlain, dualCueText };
+  /** A subtitle track's language tag as Apple Translation names it ("en-US" → "en", "zh-TW" → "zh-Hant"). */
+  function baseLanguage(tag) {
+    const t = String(tag || "").trim().replace("_", "-");
+    if (!t || /^(und|unknown|mul|zxx)$/i.test(t)) return "";
+    const [base, ...rest] = t.split("-");
+    const b = base.toLowerCase();
+    if (b === "zh") return rest.some((r) => /^(hant|tw|hk|mo)$/i.test(r)) ? "zh-Hant" : "zh";
+    return b;
+  }
+
+  const Core = { SELECTORS, normalize, placement, cuePlain, dualCueText, baseLanguage };
   if (typeof module !== "undefined" && module.exports) { module.exports = Core; return; }
 
   // ---------- page logic ----------
@@ -111,12 +121,14 @@
     badge.textContent = text;
   }
 
-  function translate(text) {
+  /** Resolves to the translation, or null when the line is already in the target language. */
+  function translate(text, source = "", context = "") {
     const lang = target;
     if (cache.has(text)) return Promise.resolve(cache.get(text));
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("no reply in 8 s (extension background / app)")), 8000));
-    return Promise.race([browser.runtime.sendMessage({ type: "translate", text, target: lang }), timeout]).then((r) => {
+    return Promise.race([browser.runtime.sendMessage({ type: "translate", text, target: lang, source, context }), timeout]).then((r) => {
       if (lang !== target) throw new Error("language changed");
+      if (r && r.same) { cache.set(text, null); return null; }
       if (r && r.translation) { cache.set(text, r.translation); state.translations++; state.error = ""; return r.translation; }
       throw new Error((r && r.error) || "no reply");
     });
@@ -125,7 +137,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v5";
+  const VERSION = "v6";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
@@ -174,7 +186,9 @@
         const en = normalize(original.split("\n"));
         if (!en || T.pending.size >= 3) continue;
         T.pending.add(c);
-        translate(en).then((zh) => {
+        const context = cues.slice(0, 40).map((x) => cuePlain(x.text)).join(" ").slice(0, 600);
+        translate(en, baseLanguage(track.language), context).then((zh) => {
+          if (zh === null) { T.edited.set(c, c.text); return; } // already in the target language
           if (cuePlain(c.text).trim() !== original) return; // Prime changed it meanwhile
           const text = dualCueText(c.text, zh);
           if (!T.originals.has(c)) T.originals.set(c, c.text);
@@ -220,6 +234,7 @@
       if (!text) { line.style.display = "none"; return; }
       translate(text).then((zh) => {
         if (state.last !== text) return;
+        if (zh === null) { line.style.display = "none"; return; }
         state.shown = zh; line.textContent = zh; line.style.display = "block"; position(rect);
       }).catch((e) => { state.error = String(e.message || e).slice(0, 120); });
     } else if (state.shown && line.style.display === "block") {

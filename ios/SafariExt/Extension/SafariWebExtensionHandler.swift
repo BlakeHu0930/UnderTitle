@@ -1,56 +1,78 @@
 import Foundation
+import NaturalLanguage
 import SafariServices
 import Translation
 
 /// Receives "translate this subtitle" messages from the extension's JavaScript and answers with
-/// Apple's on-device translation (the language pack must be downloaded in the Undertitle Web app first).
+/// Apple's on-device translation. The subtitle's language comes from the video's track when the site
+/// says it, otherwise it's detected from the surrounding lines. Language packs are downloaded in the app.
 final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     func beginRequest(with context: NSExtensionContext) {
         let item = context.inputItems.first as? NSExtensionItem
         let message = item?.userInfo?[SFExtensionMessageKey] as? [String: Any] ?? [:]
         let text = message["text"] as? String ?? ""
-        WebShared.appendLog("handler got \(message["type"] as? String ?? "?")")
         if message["type"] as? String == "log" {
             WebShared.appendLog(text)
-            let response = NSExtensionItem()
-            response.userInfo = [SFExtensionMessageKey: ["ok": true]]
-            context.completeRequest(returningItems: [response], completionHandler: nil)
+            reply(context, ["ok": true])
             return
         }
         let target = (message["target"] as? String)
             ?? UserDefaults(suiteName: WebShared.appGroup)?.string(forKey: WebShared.targetKey) ?? "zh"
+        let given = message["source"] as? String ?? ""
+        let source = given.isEmpty ? LanguageGuess.guess(text: text, context: message["context"] as? String ?? "") : given
         Task {
-            var reply: [String: Any]
+            if LanguageGuess.same(source, target) { reply(context, ["same": true, "source": source]); return }
             do {
-                reply = ["translation": try await withTimeout(6) { try await WebTranslator.shared.translate(text, target: target) }]
+                let out = try await withTimeout(6) { try await WebTranslator.shared.translate(text, source: source, target: target) }
+                reply(context, ["translation": out, "source": source])
             } catch {
-                reply = ["error": "translation failed (\(target)): \(error.localizedDescription)"]
-                WebShared.appendLog("translate error: \(error)")
+                reply(context, ["error": "\(LanguageGuess.name(source)) → \(LanguageGuess.name(target)): \(error.localizedDescription)"])
             }
-            let response = NSExtensionItem()
-            response.userInfo = [SFExtensionMessageKey: reply]
-            context.completeRequest(returningItems: [response], completionHandler: nil)
         }
     }
+
+    private func reply(_ context: NSExtensionContext, _ body: [String: Any]) {
+        let response = NSExtensionItem()
+        response.userInfo = [SFExtensionMessageKey: body]
+        context.completeRequest(returningItems: [response], completionHandler: nil)
+    }
+}
+
+enum LanguageGuess {
+    /// Detect the subtitle language; the surrounding lines make short lines ("OK.") reliable.
+    static func guess(text: String, context: String) -> String {
+        let r = NLLanguageRecognizer()
+        r.processString(context.count > text.count ? context : text)
+        switch r.dominantLanguage {
+        case .simplifiedChinese?: return "zh"
+        case .traditionalChinese?: return "zh-Hant"
+        case let l?: return l.rawValue
+        case nil: return "en"
+        }
+    }
+
+    static func same(_ a: String, _ b: String) -> Bool { a.lowercased() == b.lowercased() }
+
+    static func name(_ code: String) -> String { Locale.current.localizedString(forIdentifier: code) ?? code }
 }
 
 actor WebTranslator {
     static let shared = WebTranslator()
     private var session: TranslationSession?
-    private var sessionTarget = ""
+    private var pair = ""
 
-    func translate(_ text: String, target: String) async throws -> String {
-        if session == nil || sessionTarget != target {
-            session = TranslationSession(installedSource: Locale.Language(identifier: "en"),
+    func translate(_ text: String, source: String, target: String) async throws -> String {
+        if session == nil || pair != "\(source)>\(target)" {
+            session = TranslationSession(installedSource: Locale.Language(identifier: source),
                                          target: Locale.Language(identifier: target))
-            sessionTarget = target
+            pair = "\(source)>\(target)"
         }
         return try await session!.translate(text).targetText
     }
 }
 
 struct TimeoutError: LocalizedError {
-    var errorDescription: String? { "language not downloaded — open the Undertitle Web app, pick this language, tap Download" }
+    var errorDescription: String? { "language pack not downloaded — open the Undertitle Web app, choose these languages, tap Download" }
 }
 
 func withTimeout<T: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {

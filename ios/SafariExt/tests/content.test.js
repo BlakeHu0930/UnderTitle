@@ -30,3 +30,12 @@ test("dual cue: English lines then styled translation", () => {
   assert.strictEqual(Core.dualCueText("You make the cut,\nyou play.", "你入选了，就能上场。"),
     "You make the cut,\nyou play.\n<c.undertitle>你入选了，就能上场。</c>");
 });
+test("subtitle track languages map to Apple's names", () => {
+  assert.strictEqual(Core.baseLanguage("en-US"), "en");
+  assert.strictEqual(Core.baseLanguage("es-419"), "es");
+  assert.strictEqual(Core.baseLanguage("ja"), "ja");
+  assert.strictEqual(Core.baseLanguage("zh-TW"), "zh-Hant");
+  assert.strictEqual(Core.baseLanguage("zh-Hans"), "zh");
+  assert.strictEqual(Core.baseLanguage(""), "");
+  assert.strictEqual(Core.baseLanguage("und"), "");
+});
