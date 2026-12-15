@@ -101,10 +101,10 @@
     const age = (Date.now() - state.started) / 1000;
     let text;
     if (state.found) {
-      text = `Undertitle ✓ subtitles found (${state.selector})\ntranslated ${state.translations}` + (state.error ? `\n⚠️ ${state.error}` : "");
+      text = `Undertitle ${VERSION} ✓ subtitles found (${state.selector})\ntranslated ${state.translations}` + (state.error ? `\n⚠️ ${state.error}` : "");
       if (!state.error && state.translations > 3 && age > 20) { badge.style.display = "none"; return; }
     } else {
-      text = `Undertitle: looking for subtitles…\n${candidatesSummary()}`;
+      text = `Undertitle ${VERSION}: looking for subtitles…\n${trackSummary()}\n${candidatesSummary()}`;
     }
     badge.style.display = "block";
     badge.textContent = text;
@@ -119,66 +119,70 @@
   }
 
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
-  const T = { source: null, ours: null, done: new Map(), pending: 0, cues: 0, translated: 0, styled: false };
+  // We never change which track is showing (that fought Prime's player and made subtitles flash).
+  // Instead we add the translation into the text of the cues of the track Prime is showing.
+  const VERSION = "v3";
+  const T = { cues: 0, translated: 0, edited: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
-  function sourceTrack(video) {
-    const all = Array.from(video.textTracks || []).filter((t) => t !== T.ours && t.label !== "Undertitle");
-    // The subtitle track the user turned on: showing, or the one we hid ourselves.
-    return all.find((t) => t.mode === "showing") || (T.source && all.includes(T.source) && T.source.mode === "hidden" ? T.source : null);
+  function trackSummary() {
+    return Array.from(document.querySelectorAll("video")).map((v, i) =>
+      Array.from(v.textTracks || []).map((t) => {
+        const active = t.activeCues ? Array.from(t.activeCues).map((c) => cuePlain(c.text).slice(0, 40)) : [];
+        return `v${i} ${t.kind}/${t.label || "-"}/${t.language || "?"}/${t.mode}/cues ${t.cues ? t.cues.length : "-"}` +
+          (active.length ? ` active: ${JSON.stringify(active)}` : "");
+      }).join(" | ") || `v${i} no tracks`).join(" || ") || "no video";
   }
 
   function trackTick() {
-    const video = Array.from(document.querySelectorAll("video")).find((v) => v.textTracks && v.textTracks.length);
-    if (!video) return false;
-    const src = sourceTrack(video);
-    if (!src) {
-      if (T.ours) T.ours.mode = "disabled"; // subtitles turned off in the player
-      return Array.from(video.textTracks).some((t) => t.label !== "Undertitle");
-    }
+    const tracks = Array.from(document.querySelectorAll("video")).flatMap((v) => Array.from(v.textTracks || []));
+    const showing = tracks.filter((t) => t.mode === "showing" && t.cues);
+    T.summary = trackSummary();
+    if (!showing.length) return false;
     if (!T.styled) {
       const st = document.createElement("style");
       st.textContent = "::cue(.undertitle){color:rgb(255,237,140)}";
       (document.head || document.documentElement).appendChild(st);
       T.styled = true;
     }
-    if (src !== T.source) { T.source = src; T.done.clear(); if (T.ours) clearOurs(); }
-    if (!T.ours || !Array.from(video.textTracks).includes(T.ours)) {
-      T.ours = video.addTextTrack("subtitles", "Undertitle", src.language || "en");
-      T.done.clear();
+    let total = 0;
+    for (const track of showing) {
+      const video = Array.from(document.querySelectorAll("video")).find((v) => Array.from(v.textTracks).includes(track));
+      const now = video ? video.currentTime : 0;
+      const cues = Array.from(track.cues);
+      total += cues.length;
+      for (const c of cues) {
+        if (c.endTime < now - 1 || c.startTime > now + 120) continue;
+        const prev = T.edited.get(c);
+        if (prev && c.text === prev) continue;          // already ours
+        if (T.pending.has(c)) continue;
+        const original = cuePlain(c.text).trim();
+        const en = normalize(original.split("\n"));
+        if (!en || T.pending.size >= 3) continue;
+        T.pending.add(c);
+        translate(en).then((zh) => {
+          if (cuePlain(c.text).trim() !== original) return; // Prime changed it meanwhile
+          const text = dualCueText(c.text, zh);
+          c.text = text; T.edited.set(c, text); T.translated++;
+        }).catch((e) => { state.error = String(e.message || e).slice(0, 120); })
+          .finally(() => T.pending.delete(c));
+      }
     }
-    const cues = Array.from(src.cues || []);
-    T.cues = cues.length;
-    // Translate cues around the playhead first, two at a time.
-    const now = video.currentTime;
-    const todo = cues.filter((c) => c.endTime >= now - 1 && c.startTime <= now + 120 && !T.done.has(key(c)))
-      .sort((a, b) => a.startTime - b.startTime);
-    for (const c of todo) {
-      if (T.pending >= 2) break;
-      const k = key(c);
-      const original = cuePlain(c.text).trim();
-      const en = normalize(original.split("\n"));
-      if (!en) { T.done.set(k, null); continue; }
-      T.done.set(k, "pending"); T.pending++;
-      translate(en).then((zh) => {
-        const cue = new VTTCue(c.startTime, c.endTime, dualCueText(original, zh));
-        cue.line = c.line; cue.snapToLines = c.snapToLines; cue.align = c.align || "center";
-        T.ours.addCue(cue); T.done.set(k, cue); T.translated++;
-      }).catch((e) => { T.done.delete(k); state.error = String(e.message || e).slice(0, 120); })
-        .finally(() => { T.pending--; });
-    }
-    // Show ours instead of the original, once we have something to show.
-    if (T.translated > 0) {
-      if (src.mode === "showing") src.mode = "hidden";
-      if (T.ours.mode !== "showing") T.ours.mode = "showing";
-    }
+    T.cues = total;
     state.found = true;
-    state.selector = `video track ${src.language || ""} · cues ${T.cues}`;
+    state.selector = `video track · cues ${total}`;
     state.translations = T.translated;
     return true;
   }
 
-  function key(c) { return `${c.startTime.toFixed(2)}|${c.text}`; }
-  function clearOurs() { Array.from(T.ours.cues || []).forEach((c) => T.ours.removeCue(c)); }
+  // Diagnostics to the app's log (read on the Mac with devicectl), every 3 s while on a video page.
+  let lastLog = "";
+  setInterval(() => {
+    if (!document.querySelector("video")) return;
+    const line = `${VERSION} ${location.host}${location.pathname.slice(0, 30)} found=${state.found} translated=${T.translated} err=${state.error || "-"} :: ${T.summary || trackSummary()} :: classes ${candidatesSummary()}`;
+    if (line === lastLog) return;
+    lastLog = line;
+    browser.runtime.sendMessage({ type: "log", text: line }).catch(() => {});
+  }, 3000);
 
   function tick() {
     ensureNodes();

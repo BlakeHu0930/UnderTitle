@@ -9,6 +9,13 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         let item = context.inputItems.first as? NSExtensionItem
         let message = item?.userInfo?[SFExtensionMessageKey] as? [String: Any] ?? [:]
         let text = message["text"] as? String ?? ""
+        if message["type"] as? String == "log" {
+            WebShared.appendLog(text)
+            let response = NSExtensionItem()
+            response.userInfo = [SFExtensionMessageKey: ["ok": true]]
+            context.completeRequest(returningItems: [response], completionHandler: nil)
+            return
+        }
         let target = UserDefaults(suiteName: WebShared.appGroup)?.string(forKey: WebShared.targetKey) ?? "zh"
         Task {
             var reply: [String: Any]
@@ -16,6 +23,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                 reply = ["translation": try await WebTranslator.shared.translate(text, target: target)]
             } catch {
                 reply = ["error": "translation failed (\(target)): \(error.localizedDescription)"]
+                WebShared.appendLog("translate error: \(error)")
             }
             let response = NSExtensionItem()
             response.userInfo = [SFExtensionMessageKey: reply]
