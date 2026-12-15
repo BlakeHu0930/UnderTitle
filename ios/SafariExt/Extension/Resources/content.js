@@ -150,12 +150,24 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v7";
+  const VERSION = "v8";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
   let target = "zh";
-  browser.storage.local.get("target").then((r) => { if (r && r.target) target = r.target; }).catch(() => {});
+  let highlight = false; // false: translation looks exactly like the original subtitle
+  browser.storage.local.get(["target", "highlight"]).then((r) => {
+    if (r && r.target) target = r.target;
+    highlight = !!(r && r.highlight); applyCueStyle();
+  }).catch(() => {});
+  browser.storage.onChanged.addListener((changes) => {
+    if (changes.highlight) { highlight = !!changes.highlight.newValue; applyCueStyle(); }
+  });
+  let cueStyle;
+  function applyCueStyle() {
+    if (!cueStyle) { cueStyle = document.createElement("style"); (document.head || document.documentElement).appendChild(cueStyle); }
+    cueStyle.textContent = highlight ? "::cue(.undertitle){color:rgb(255,237,140)}" : "";
+  }
   browser.storage.onChanged.addListener((changes) => {
     if (!changes.target) return;
     target = changes.target.newValue || "zh";
@@ -178,12 +190,7 @@
     const showing = tracks.filter((t) => t.mode === "showing" && t.cues);
     T.summary = trackSummary();
     if (!showing.length) return false;
-    if (!T.styled) {
-      const st = document.createElement("style");
-      st.textContent = "::cue(.undertitle){color:rgb(255,237,140)}";
-      (document.head || document.documentElement).appendChild(st);
-      T.styled = true;
-    }
+    if (!cueStyle) applyCueStyle();
     let total = 0;
     for (const track of showing) {
       const video = Array.from(document.querySelectorAll("video")).find((v) => Array.from(v.textTracks).includes(track));
@@ -244,7 +251,14 @@
       return { top: Math.min(r.top, b.top), bottom: Math.max(r.bottom, b.bottom) };
     }, { top: Infinity, bottom: -Infinity });
     const size = parseFloat(getComputedStyle(found.els[0]).fontSize) || 18;
-    line.style.fontSize = Math.round(size * 0.9) + "px";
+    const cs = getComputedStyle(found.els[0]);
+    line.style.fontSize = size + "px";
+    line.style.fontFamily = cs.fontFamily;
+    line.style.fontWeight = cs.fontWeight;
+    line.style.color = highlight ? "rgb(255,237,140)" : cs.color;
+    const bg = getComputedStyle(found.els[0].parentElement || found.els[0]).backgroundColor;
+    line.style.background = /rgba?\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) ? bg : cs.backgroundColor;
+    line.style.textShadow = cs.textShadow;
 
     if (text !== state.last) {
       state.last = text;
