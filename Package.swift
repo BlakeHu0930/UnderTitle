@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "PrimeSubtitles",
+    name: "Undertitle",
     platforms: [.macOS(.v26)],
     targets: [
         // Pure logic: window matching, cropping, change detection. No system frameworks beyond CoreGraphics.

@@ -4,3 +4,6 @@ probe-output/
 .DS_Store
 build/
 releases/
+xcuserdata/
+*.xcuserstate
+scripts/.team
