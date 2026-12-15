@@ -47,7 +47,20 @@
     return b;
   }
 
-  const Core = { SELECTORS, normalize, placement, cuePlain, dualCueText, baseLanguage };
+  /**
+   * What to do with a cue, given the original text we remembered for it (or undefined) and its current text.
+   * "ours": it already shows original + translation. "reset": the site put the original back; re-apply.
+   * "new": a cue we haven't seen, or the site gave it a different line; remember its text as the original.
+   * The original is only ever taken from text without our translation, so nothing can stack up.
+   */
+  function cueState(original, current, marker = "undertitle") {
+    if (original === undefined) return String(current).includes(marker) ? "ours" : "new";
+    if (current === original) return "reset";
+    if (cuePlain(current).startsWith(cuePlain(original).trim()) || String(current).includes(marker)) return "ours";
+    return "new";
+  }
+
+  const Core = { SELECTORS, normalize, placement, cuePlain, dualCueText, baseLanguage, cueState };
   if (typeof module !== "undefined" && module.exports) { module.exports = Core; return; }
 
   // ---------- page logic ----------
@@ -137,8 +150,8 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v6";
-  const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), pending: new Set(), styled: false, summary: "" };
+  const VERSION = "v7";
+  const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
   let target = "zh";
@@ -147,7 +160,7 @@
     if (!changes.target) return;
     target = changes.target.newValue || "zh";
     cache.clear(); state.error = ""; T.translated = 0;
-    for (const [cue, original] of T.originals) { cue.text = original; T.edited.delete(cue); }
+    for (const [cue, original] of T.originals) { cue.text = original; T.trans.delete(cue); }
     T.originals.clear();
   });
 
@@ -179,20 +192,24 @@
       total += cues.length;
       for (const c of cues) {
         if (c.endTime < now - 1 || c.startTime > now + 120) continue;
-        const prev = T.edited.get(c);
-        if (prev && c.text === prev) continue;          // already ours
         if (T.pending.has(c)) continue;
-        const original = cuePlain(c.text).trim();
-        const en = normalize(original.split("\n"));
+        const z = T.trans.get(c);
+        if (z && cuePlain(c.text).includes(z)) continue;   // our translation is there, whatever Safari did to the markup
+        const st = cueState(T.originals.get(c), c.text);
+        if (st === "ours") continue;
+        if (st === "new") T.originals.set(c, c.text);
+        const original = T.originals.get(c);                // always the site's own text, never ours
+        const plain = cuePlain(original).trim();
+        const en = normalize(plain.split("\n"));
         if (!en || T.pending.size >= 3) continue;
         T.pending.add(c);
-        const context = cues.slice(0, 40).map((x) => cuePlain(x.text)).join(" ").slice(0, 600);
+        const context = cues.slice(0, 40).map((x) => cuePlain(T.originals.get(x) || x.text)).join(" ").slice(0, 600);
         translate(en, baseLanguage(track.language), context).then((zh) => {
-          if (zh === null) { T.edited.set(c, c.text); return; } // already in the target language
-          if (cuePlain(c.text).trim() !== original) return; // Prime changed it meanwhile
-          const text = dualCueText(c.text, zh);
-          if (!T.originals.has(c)) T.originals.set(c, c.text);
-          c.text = text; T.edited.set(c, text); T.translated++;
+          if (T.originals.get(c) !== original) return;    // the site gave this cue another line meanwhile
+          if (zh === null) return;                         // already in the target language
+          const text = dualCueText(original, zh);          // set, never append
+          T.trans.set(c, zh);
+          if (c.text !== text) { c.text = text; T.translated++; }
         }).catch((e) => { state.error = String(e.message || e).slice(0, 120); })
           .finally(() => T.pending.delete(c));
       }

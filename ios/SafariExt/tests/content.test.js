@@ -39,3 +39,25 @@ test("subtitle track languages map to Apple's names", () => {
   assert.strictEqual(Core.baseLanguage(""), "");
   assert.strictEqual(Core.baseLanguage("und"), "");
 });
+test("a cue showing our translation is left alone, however Safari formats it", () => {
+  const orig = "Okay, obviously\nI'm kidding.";
+  assert.strictEqual(Core.cueState(orig, Core.dualCueText(orig, "好吧，很明显我在开玩笑。")), "ours");
+  assert.strictEqual(Core.cueState(orig, "Okay, obviously\nI'm kidding.\n好吧，很明显我在开玩笑。"), "ours");
+  assert.strictEqual(Core.cueState(undefined, "Okay\n<c.undertitle>好</c>"), "ours");
+});
+test("a cue the site reset to its original gets the translation again", () => {
+  assert.strictEqual(Core.cueState("Hi.", "Hi."), "reset");
+});
+test("a new cue, or a reused cue with a new line, starts fresh", () => {
+  assert.strictEqual(Core.cueState(undefined, "Hi."), "new");
+  assert.strictEqual(Core.cueState("Hi.", "Where is Scott?"), "new");
+});
+test("re-applying a translation never stacks it", () => {
+  const orig = "Okay, obviously\nI'm kidding.";
+  let text = orig;
+  for (let i = 0; i < 5; i++) {
+    const st = Core.cueState(orig, text);
+    if (st !== "ours") text = Core.dualCueText(orig, "好吧，很明显我在开玩笑。");
+  }
+  assert.strictEqual(text.split("好吧").length - 1, 1);
+});
