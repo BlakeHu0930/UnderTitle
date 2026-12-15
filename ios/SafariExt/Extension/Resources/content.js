@@ -170,7 +170,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v13";
+  const VERSION = "v14";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
@@ -214,6 +214,12 @@
       }).join(" | ") || `v${i} no tracks`).join(" || ") || "no video";
   }
 
+  // Safari draws track subtitles flush with the bottom edge; give them a little room, unless the site placed them.
+  function liftCue(c) {
+    if (!("snapToLines" in c) || c.line !== "auto") return;
+    try { c.snapToLines = false; c.line = 91; c.lineAlign = "end"; } catch (e) {}
+  }
+
   function trackTick() {
     const tracks = Array.from(document.querySelectorAll("video")).flatMap((v) => Array.from(v.textTracks || []));
     const showing = tracks.filter((t) => t.mode === "showing" && t.cues);
@@ -246,6 +252,7 @@
           const text = dualCueText(original, zh);          // set, never append
           T.trans.set(c, zh);
           if (c.text !== text) { c.text = text; T.translated++; }
+          liftCue(c);
         }).catch((e) => { if (String(e.message) !== "missing") state.error = String(e.message || e).slice(0, 120); })
           .finally(() => T.pending.delete(c));
       }
@@ -278,12 +285,13 @@
     const text = normalize(found.els.map((e) => e.innerText));
     if (text !== state.last) {
       state.last = text;
-      removeDom();
-      if (!text) return;
+      if (!text) { removeDom(); return; }
+      // Keep our line's space while the new translation comes, so the box keeps its size and doesn't jump.
+      if (document.querySelector("[data-undertitle]")) { state.shown = BLANK; insertDom(found, BLANK); }
       translate(text).then((zh) => {
         if (state.last !== text) return;
         state.shown = zh;
-        if (zh !== null) insertDom(findCaptions(), zh);
+        if (zh === null) removeDom(); else insertDom(findCaptions(), zh);
       }).catch((e) => { if (String(e.message) !== "missing") state.error = String(e.message || e).slice(0, 120); });
     } else if (state.shown) {
       insertDom(found, state.shown); // the site may have re-drawn its captions
@@ -293,6 +301,7 @@
 
   // Page captions (YouTube, Netflix…): put the translation inside the site's own caption box, as a copy of
   // its last caption line, so it gets exactly the same font, size and background, just one line lower.
+  const BLANK = "\u00a0";
   function insertDom(found, zh) {
     if (!found || !found.els.length) return;
     const last = found.els[found.els.length - 1];
@@ -301,7 +310,7 @@
     const box = lineEl.parentElement;
     if (!box) return;
     let ours = box.querySelector(":scope > [data-undertitle]");
-    if (ours && ours.dataset.text === zh) { if (box.lastElementChild !== ours) box.appendChild(ours); lowerBox(box, ours); return; }
+    if (ours && ours.dataset.text === zh) { if (box.lastElementChild !== ours) box.appendChild(ours); pinBottom(box); return; }
     if (ours) ours.remove();
     ours = lineEl.cloneNode(true);
     ours.setAttribute("data-undertitle", "1");
@@ -316,25 +325,23 @@
     ours.style.pointerEvents = "none";
     lineEl.after(ours);
     unifyBox(box, last);
-    lowerBox(box, ours);
+    pinBottom(box);
     restyleDom();
   }
 
-  // The site keeps its caption line where it was and our line grows the box upward, into the picture.
-  // In the page player, move the box down by about our line's height: covering a bit of the progress
-  // bar is fine, covering the video isn't. Never below the bottom edge of the video.
-  function lowerBox(box, ours) {
+  // In the page player, pin the caption box at a fixed spot near the bottom of the video, whatever the site
+  // does when its controls show or hide (that made it move up and down). It may cover the progress bar.
+  function pinBottom(box) {
     const win = box.parentElement;
     if (!win || win === document.body || document.fullscreenElement || document.webkitFullscreenElement) return;
     const video = document.querySelector("video");
-    if (!video) return;
-    win.style.removeProperty("margin-bottom");
-    const room = video.getBoundingClientRect().bottom - win.getBoundingClientRect().bottom - 2;
-    const shift = Math.max(0, Math.min(ours.offsetHeight, room));
-    if (shift > 0 && getComputedStyle(win).position === "absolute") {
-      win.style.setProperty("margin-bottom", -shift + "px", "important");
-      win.dataset.utLowered = "1";
-    }
+    const holder = win.offsetParent;
+    if (!video || !holder || getComputedStyle(win).position !== "absolute") return;
+    const v = video.getBoundingClientRect(), h = holder.getBoundingClientRect();
+    if (!v.height) return;
+    const px = Math.round(h.bottom - v.bottom + Math.max(4, v.height * 0.025)) + "px";
+    if (win.style.getPropertyValue("--ut-bottom") !== px) win.style.setProperty("--ut-bottom", px);
+    win.classList.add("ut-pin");
   }
 
   // Sites like YouTube give every caption run its own square background, so our line became a second,
@@ -351,7 +358,8 @@
                   padding: .25em .6em !important; text-align: center !important; box-sizing: border-box !important; }
         .ut-box > * { display: block !important; text-align: center !important; }
         .ut-box * { background: transparent !important; box-shadow: none !important; }
-        .ut-win { text-align: center !important; }`;
+        .ut-win { text-align: center !important; }
+        .ut-pin { bottom: var(--ut-bottom) !important; top: auto !important; margin-bottom: 0 !important; transition: none !important; }`;
       (document.head || document.documentElement).appendChild(st);
     }
     box.style.setProperty("--ut-bg", bg);
@@ -384,7 +392,7 @@
     document.querySelectorAll("[data-undertitle]").forEach((o) => o.remove());
     document.querySelectorAll(".ut-box").forEach((b) => b.classList.remove("ut-box"));
     document.querySelectorAll(".ut-win").forEach((b) => b.classList.remove("ut-win"));
-    document.querySelectorAll("[data-ut-lowered]").forEach((w) => { w.style.removeProperty("margin-bottom"); delete w.dataset.utLowered; });
+    document.querySelectorAll(".ut-pin").forEach((w) => w.classList.remove("ut-pin"));
   }
 
   function position(rect) {
