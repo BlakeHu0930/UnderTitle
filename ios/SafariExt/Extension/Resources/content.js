@@ -170,7 +170,7 @@
   // ---------- video text tracks (Safari draws these itself, also in full screen) ----------
   // We never change which track is showing (that fought Prime's player and made subtitles flash).
   // Instead we add the translation into the text of the cues of the track Prime is showing.
-  const VERSION = "v12";
+  const VERSION = "v13";
   const T = { cues: 0, translated: 0, edited: new WeakMap(), originals: new Map(), trans: new WeakMap(), pending: new Set(), styled: false, summary: "" };
 
   // Target language, chosen in the extension's popup (Safari's extension menu). Changing it re-translates.
@@ -301,7 +301,7 @@
     const box = lineEl.parentElement;
     if (!box) return;
     let ours = box.querySelector(":scope > [data-undertitle]");
-    if (ours && ours.dataset.text === zh) { if (box.lastElementChild !== ours) box.appendChild(ours); return; }
+    if (ours && ours.dataset.text === zh) { if (box.lastElementChild !== ours) box.appendChild(ours); lowerBox(box, ours); return; }
     if (ours) ours.remove();
     ours = lineEl.cloneNode(true);
     ours.setAttribute("data-undertitle", "1");
@@ -316,7 +316,25 @@
     ours.style.pointerEvents = "none";
     lineEl.after(ours);
     unifyBox(box, last);
+    lowerBox(box, ours);
     restyleDom();
+  }
+
+  // The site keeps its caption line where it was and our line grows the box upward, into the picture.
+  // In the page player, move the box down by about our line's height: covering a bit of the progress
+  // bar is fine, covering the video isn't. Never below the bottom edge of the video.
+  function lowerBox(box, ours) {
+    const win = box.parentElement;
+    if (!win || win === document.body || document.fullscreenElement || document.webkitFullscreenElement) return;
+    const video = document.querySelector("video");
+    if (!video) return;
+    win.style.removeProperty("margin-bottom");
+    const room = video.getBoundingClientRect().bottom - win.getBoundingClientRect().bottom - 2;
+    const shift = Math.max(0, Math.min(ours.offsetHeight, room));
+    if (shift > 0 && getComputedStyle(win).position === "absolute") {
+      win.style.setProperty("margin-bottom", -shift + "px", "important");
+      win.dataset.utLowered = "1";
+    }
   }
 
   // Sites like YouTube give every caption run its own square background, so our line became a second,
@@ -366,6 +384,7 @@
     document.querySelectorAll("[data-undertitle]").forEach((o) => o.remove());
     document.querySelectorAll(".ut-box").forEach((b) => b.classList.remove("ut-box"));
     document.querySelectorAll(".ut-win").forEach((b) => b.classList.remove("ut-win"));
+    document.querySelectorAll("[data-ut-lowered]").forEach((w) => { w.style.removeProperty("margin-bottom"); delete w.dataset.utLowered; });
   }
 
   function position(rect) {
