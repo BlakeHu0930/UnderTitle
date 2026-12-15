@@ -3,7 +3,7 @@ probe-output/
 .swiftpm/
 .DS_Store
 build/
-releases/
+/releases/
 xcuserdata/
 *.xcuserstate
 scripts/.team
